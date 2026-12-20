@@ -46,6 +46,10 @@ window.CLIENT = {
     booklet:       'assets/booklet-empty-ic.webp',  // חוברת ריקה (התוכנית הצבועה מונחת עליה)
     modelFull:     'assets/model-full.webp',
     modelMass:     'assets/model-mass.webp',
+    flyDay:        'assets/flythrough-day.mp4',    // מודל מאסה: סרט השכונה ביום
+    flyNight:      'assets/flythrough-night.mp4',  // ובלילה
+    flyDayPoster:  'assets/flythrough-day.jpg',
+    flyNightPoster:'assets/flythrough-night.jpg',
     moodLiving:    'assets/mood-living.webp',
     moodKitchen:   'assets/mood-kitchen.webp',
     tour:          'assets/tour-view.jpg'
@@ -312,6 +316,11 @@ ol.list small{display:block;font-size:14px;font-weight:300;color:rgba(var(--fg-r
 .modelFace img.cover{inset:0;width:100%;height:100%;object-fit:cover}
 .modelFace #mB{inset:0;width:100%;height:100%}
 .modelFace img.off{opacity:0}
+.mvid{position:absolute;inset:0;background:#cfd6dc;transition:opacity .6s}
+.mvid.off{opacity:0;pointer-events:none}
+.mvid video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .5s}
+.mvid video.off{opacity:0}
+#dnSeg[hidden],#vDnSeg[hidden]{display:none}
 .faceLabel{position:absolute;top:5%;right:6%;font-size:calc(var(--s)*.022);font-weight:700;letter-spacing:.1em;color:var(--fg);background:rgba(255,255,255,.88);padding:.5em 1em}
 
 /* face: renders */
@@ -493,7 +502,7 @@ ol.list small{display:block;font-size:14px;font-weight:300;color:rgba(var(--fg-r
       <div class="face f-left" data-face="left">
         <div class="modelFace" data-open="model">
           <img id="mA" class="cover" data-img="modelFull" alt="">
-          <img id="mB" class="cover off" data-img="modelMass" alt="">
+          <div id="mB" class="mvid off"><video muted loop playsinline preload="none" data-vid="flyDay" data-poster="flyDayPoster"></video><video class="off" muted loop playsinline preload="none" data-vid="flyNight" data-poster="flyNightPoster"></video></div>
           <div class="faceLabel" id="modelLabel">מודל מלא</div>
         </div>
         <div class="tint" data-n="02"><i></i><b>מודל<br>תלת ממד</b></div>
@@ -593,10 +602,12 @@ ol.list small{display:block;font-size:14px;font-weight:300;color:rgba(var(--fg-r
       <li>קירות ופתחים</li>
       <li>ריהוט</li>
       <li>מודל מלא ומודל מאסה</li>
+      <li>מאסה: השכונה, הבניין והדירה, ביום ובלילה</li>
       <li>בסיס לכל ההדמיות</li>
     </ul>
     <div class="row">
       <div class="seg" id="modelSeg"><button class="on" data-m="0">מודל מלא</button><button data-m="1">מודל מאסה</button></div>
+      <div class="seg" id="dnSeg" hidden><button class="on" data-dn="0">יום</button><button data-dn="1">לילה</button></div>
       <button class="cta ghost" data-open="model"><svg class="expandIco" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 2h4v4M6 14H2v-4M14 2 9 7M2 14l5-5"/></svg>בגדול</button>
     </div>
   </section>
@@ -754,8 +765,24 @@ function setRender(i){rIdx=(i+renders.length)%renders.length;rImgs.forEach((im,k
 
 /* ---------- model toggle ---------- */
 const mLabels=['מודל מלא','מודל מאסה'];let modelM=0;
-function setModel(m){modelM=m;$('#mA').classList.toggle('off',m!==0);$('#mB').classList.toggle('off',m!==1);$('#modelLabel').textContent=mLabels[m];$$('[data-m]').forEach(b=>b.classList.toggle('on',+b.dataset.m===m));$$('#vBody .v-model img').forEach((im,k)=>im.classList.toggle('off',k!==m))}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b)setModel(+b.dataset.m)});
+let dn=0; // 0 day, 1 night
+function vidGroups(){return [$('#mB'),viewerMode==='model'&&$('#vBody .v-model .mvid')].filter(Boolean)}
+function loadVids(g){g.querySelectorAll('video').forEach(v=>{if(!v.getAttribute('src')){v.poster=IMG[v.dataset.poster];v.preload='auto';v.src=IMG[v.dataset.vid]}})}
+function syncVids(){
+  vidGroups().forEach(g=>{
+    const vs=[...g.querySelectorAll('video')],on=modelM===1&&(g.id!=='mB'||!viewerMode);
+    if(on)loadVids(g);
+    vs.forEach((v,k)=>{v.classList.toggle('off',k!==dn);if(on&&k===dn){v.play().catch(()=>{})}else v.pause()});
+  });
+}
+function setDN(n){
+  if(n===dn)return;
+  vidGroups().forEach(g=>{const vs=g.querySelectorAll('video'),a=vs[dn],b=vs[n];if(!a||!b||!a.currentTime)return;const t=a.currentTime;
+    if(b.readyState>=1)b.currentTime=t;else b.addEventListener('loadedmetadata',()=>{b.currentTime=t},{once:true})});
+  dn=n;$$('[data-dn]').forEach(b=>b.classList.toggle('on',+b.dataset.dn===n));syncVids();
+}
+function setModel(m){modelM=m;$('#mA').classList.toggle('off',m!==0);$('#mB').classList.toggle('off',m!==1);$('#modelLabel').textContent=mLabels[m];$$('[data-m]').forEach(b=>b.classList.toggle('on',+b.dataset.m===m));$$('#vBody .v-model > img, #vBody .v-model > .mvid').forEach((im,k)=>im.classList.toggle('off',k!==m));$$('#dnSeg, #vDnSeg').forEach(s=>s.hidden=m!==1);syncVids()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b)setModel(+b.dataset.m);const d=e.target.closest('[data-dn]');if(d)setDN(+d.dataset.dn)});
 
 /* ---------- compare slider on the face ---------- */
 const cmp=$('#cmp');let cmpUser=false;
@@ -787,8 +814,9 @@ const VIEWS={
     $$('#vSeg button').forEach(b=>b.onclick=()=>{const im=c.querySelector('.b'),ln=c.querySelector('.ln');im.style.transition='clip-path .6s ease';ln.style.transition='left .6s ease';setCmpEl(c,+b.dataset.x);$$('#vSeg button').forEach(x=>x.classList.toggle('on',x===b))});
   }},
   model:{ey:'תוצר 02',t:'מודל תלת ממד של הדירה',build(){
-    vBody.innerHTML=`<div class="vbox sq v-model"><img class="cover" src="${IMG.modelFull}" alt=""><img class="cover" src="${IMG.modelMass}" alt=""></div>`;
-    vTools.innerHTML=`<div class="seg"><button data-m="0">מודל מלא</button><button data-m="1">מודל מאסה</button></div>`;
+    vBody.innerHTML=`<div class="vbox sq v-model"><img class="cover" src="${IMG.modelFull}" alt=""><div class="mvid"><video muted loop playsinline preload="none" data-vid="flyDay" data-poster="flyDayPoster"></video><video class="off" muted loop playsinline preload="none" data-vid="flyNight" data-poster="flyNightPoster"></video></div></div>`;
+    vTools.innerHTML=`<div class="seg"><button data-m="0">מודל מלא</button><button data-m="1">מודל מאסה</button></div><div class="seg" id="vDnSeg" hidden><button data-dn="0">יום</button><button data-dn="1">לילה</button></div>`;
+    $$('#vDnSeg [data-dn]').forEach(b=>b.classList.toggle('on',+b.dataset.dn===dn));
     setModel(modelM);
   }},
   renders:{ey:'תוצר 03',t:'הדמיות פנים',build(){
@@ -816,7 +844,7 @@ function openViewer(mode){
   viewer.classList.add('open');viewer.setAttribute('aria-hidden','false');
   document.documentElement.style.overflow='hidden';
 }
-function closeViewer(){viewer.classList.remove('open');viewer.setAttribute('aria-hidden','true');viewerMode=null;vTourState=null;document.documentElement.style.overflow='';setTimeout(()=>{if(!viewerMode){vBody.innerHTML='';vTools.innerHTML='';vFoot.innerHTML=''}},400)}
+function closeViewer(){viewer.classList.remove('open');viewer.setAttribute('aria-hidden','true');$$('#vBody video').forEach(v=>v.pause());viewerMode=null;syncVids();vTourState=null;document.documentElement.style.overflow='';setTimeout(()=>{if(!viewerMode){vBody.innerHTML='';vTools.innerHTML='';vFoot.innerHTML=''}},400)}
 $('#vClose').onclick=closeViewer;
 viewer.addEventListener('click',e=>{if(e.target===viewer||e.target===vBody)closeViewer()});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(b&&!viewer.contains(b)){e.preventDefault();openViewer(b.dataset.open)}});
