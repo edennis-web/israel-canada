@@ -39,6 +39,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 // ------------------------------------------------------------------ basics
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
@@ -52,7 +53,7 @@ const APT=P(0,0,1.4);
 const renderer=new THREE.WebGLRenderer({antialias:true,logarithmicDepthBuffer:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.setSize(innerWidth,innerHeight);
-renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMapping=THREE.AgXToneMapping;   // same look as the Blender renders
 renderer.toneMappingExposure=1.0;
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -87,7 +88,8 @@ function skyTex(night){
 const skyDay=skyTex(false),skyNight=skyTex(true);
 skyDay.mapping=skyNight.mapping=THREE.EquirectangularReflectionMapping;
 const pmrem=new THREE.PMREMGenerator(renderer);
-const envDay=pmrem.fromEquirectangular(skyDay).texture,envNight=pmrem.fromEquirectangular(skyNight).texture;
+// neutral warm room light for image-based lighting (a blue sky env tints interiors blue)
+const envDay=pmrem.fromScene(new RoomEnvironment(),.04).texture,envNight=pmrem.fromEquirectangular(skyNight).texture;
 
 const noiseTex=(cols,rep)=>canvasTex(256,256,(g,w,h)=>{for(let y=0;y<h;y+=2)for(let x=0;x<w;x+=2){g.fillStyle=pick(cols);g.fillRect(x,y,2,2)}},{repeat:rep});
 const grassTex=noiseTex(['#557a35','#5b7f3a','#4f7031','#62863f','#4b6a2e'],[700,900]);
@@ -373,7 +375,14 @@ loader.load('apartment.glb',gltf=>{
   root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;
     const ms=Array.isArray(o.material)?o.material:[o.material];
     ms.forEach(m=>{if(m.transmission>0){m.transmission=0;m.transparent=true;m.opacity=Math.min(m.opacity,.25);m.depthWrite=false}
-      if(m.name==='IC_GlassLit')glassLit=m;if(m.name==='IC_RailGlass'){m.transparent=true;m.opacity=.4}})}});
+      if(m.name==='IC_GlassLit')glassLit=m;if(m.name==='IC_RailGlass'){m.transparent=true;m.opacity=.4}
+      // Cycles look: wood, fabric, plaster are matte; the export left some of them mirror-glossy
+      if(!m.transparent&&m.metalness<.5&&m.isMeshStandardMaterial){
+        const glossy=/zellige|stone|marble|ceramic|porcel|vase|mirror|glass/i.test(m.name);
+        if(!glossy){m.roughnessMap=null;m.roughness=Math.max(m.roughness,.62)}else m.roughness=Math.max(m.roughness,.18);
+        if(m.isMeshPhysicalMaterial){m.specularIntensity=Math.min(m.specularIntensity,1);m.specularColor.setScalar(Math.min(1,m.specularColor.r));m.sheen=0}
+        m.needsUpdate=true}
+    })}});
   upper=root.getObjectByName('UpperFloors_Lift');
   scene.add(root);
   document.getElementById('load').style.opacity=0;setTimeout(()=>document.getElementById('load').remove(),900);
@@ -382,14 +391,14 @@ loader.load('apartment.glb',gltf=>{
 // ------------------------------------------------------------------ day / night
 let night=false;
 function setNight(n){night=n;
-  scene.background=n?skyNight:skyDay;scene.environment=n?envNight:envDay;scene.environmentIntensity=n?.25:1;
+  scene.background=n?skyNight:skyDay;scene.environment=n?envNight:envDay;scene.environmentIntensity=n?.25:.42;
   scene.fog=n?new THREE.Fog(0x070a14,250,2600):new THREE.Fog(0xcfdde6,350,3800);
-  sun.intensity=n?.35:3.2;sun.color.set(n?0x9fb4ff:0xfff1dc);hemi.intensity=n?.12:.7;
-  renderer.toneMappingExposure=n?1.15:1.0;
+  sun.intensity=n?.35:3.2;sun.color.set(n?0x9fb4ff:0xfff1dc);hemi.intensity=n?.12:.45;
+  renderer.toneMappingExposure=n?1.3:1.0;
   facadeMats.forEach(m=>m.emissiveIntensity=n?1.4:0);
   M.lamp.emissiveIntensity=n?6:0;M.head.emissiveIntensity=n?5:0;M.tail.emissiveIntensity=n?4:0;
   if(glassLit){glassLit.emissive.set(0xffc27a);glassLit.emissiveIntensity=n?2.2:0}
-  nightLamps.forEach(l=>l.intensity=n?60:0);aptLights.forEach(l=>l.intensity=n?6:0);
+  nightLamps.forEach(l=>l.intensity=n?60:0);aptLights.forEach(l=>l.intensity=n?6:2.2);
   document.querySelectorAll('[data-dn]').forEach(b=>b.classList.toggle('on',(b.dataset.dn==='night')===n));
 }
 setNight(false);
