@@ -62,7 +62,7 @@ document.body.prepend(renderer.domElement);
 const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,0.05,30000);
 const controls=new OrbitControls(camera,renderer.domElement);
-controls.enableDamping=true;controls.dampingFactor=0.08;
+controls.enableDamping=true;controls.dampingFactor=0.2;controls.rotateSpeed=0.7;controls.zoomSpeed=0.9;   // short, controlled glide
 controls.zoomToCursor=true;controls.minDistance=0.3;controls.maxDistance=1500;
 controls.maxPolarAngle=Math.PI*0.497;controls.screenSpacePanning=true;
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
@@ -359,7 +359,7 @@ Object.assign(sun.shadow.camera,{left:-110,right:110,top:110,bottom:-110,near:10
 const aptLights=[[-3,3],[-3,-3],[1,3.5],[2,-1.5],[4,3.5],[-1,0],[3.5,-4.5]].map(([x,y])=>{const l=new THREE.PointLight(0xffd7a8,0,9,1.5);l.position.copy(P(x,y,2.3));scene.add(l);return l});
 
 // ------------------------------------------------------------------ apartment + building (from Blender)
-let upper=null,glassLit=null;const LIFT=60;
+let upper=null,glassLit=null,aptRoot=null;const LIFT=60;
 const hl=new THREE.Group();scene.add(hl);
 {
   const t=.1,mat=new THREE.MeshBasicMaterial({color:0x4ff3da,transparent:true,opacity:1,depthWrite:false});
@@ -383,7 +383,7 @@ loader.load('apartment.glb',gltf=>{
         if(m.isMeshPhysicalMaterial){m.specularIntensity=Math.min(m.specularIntensity,1);m.specularColor.setScalar(Math.min(1,m.specularColor.r));m.sheen=0}
         m.needsUpdate=true}
     })}});
-  upper=root.getObjectByName('UpperFloors_Lift');
+  upper=root.getObjectByName('UpperFloors_Lift');aptRoot=root;
   scene.add(root);
   document.getElementById('load').style.opacity=0;setTimeout(()=>document.getElementById('load').remove(),900);
 },e=>{if(e.total)document.getElementById('bar').style.width=(e.loaded/e.total*100)+'%'},err=>{document.querySelector('#load div').textContent='שגיאה בטעינת המודל';console.error(err)});
@@ -414,10 +414,8 @@ const VIEWS={
 };
 let fly=null;
 function flyTo(cam,tgt,ms=1700){fly={c0:camera.position.clone(),t0:controls.target.clone(),c1:cam.clone(),t1:tgt.clone(),s:performance.now(),ms}}
-function setView(k){flyTo(...VIEWS[k]);document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===k))}
+function setView(k){exitWalk();flyTo(...VIEWS[k]);document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===k))}
 document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>setView(b.dataset.v));
-camera.position.copy(P(-60,70,40));controls.target.copy(P(0,0,0));
-setView('apt');
 // double click: fly toward that point
 const ray=new THREE.Raycaster();
 renderer.domElement.addEventListener('dblclick',e=>{
@@ -428,8 +426,70 @@ renderer.domElement.addEventListener('dblclick',e=>{
   document.querySelectorAll('[data-v]').forEach(b=>b.classList.remove('on'));
 });
 controls.addEventListener('start',()=>{fly=null;document.getElementById('hint').style.opacity=0});
+
+// ------------------------------------------------------------------ walk mode inside the apartment
+// Stand at eye height, drag to look around, wheel / arrows to walk, double-click to step to a spot.
+// Movement eases in a few frames and stops; no orbiting or drifting.
+const EYE=1.6,hintEl=document.getElementById('hint');
+const HINT_ORBIT=hintEl.textContent,HINT_WALK='גררו כדי להסתכל סביב · גלגלת או חצים כדי ללכת · לחיצה כפולה כדי לעבור לנקודה';
+// three.js coords: x = Blender x, z = -Blender y (apartment + balcony)
+const WB={x0:-7.0,x1:4.95,z0:-6.1,z1:6.0};
+const inApt=p=>p.x>WB.x0-.3&&p.x<WB.x1+.3&&p.z>WB.z0-.3&&p.z<WB.z1+.3&&p.y>-.3&&p.y<3.2;
+let walk=false,yaw=0,pitch=0,yawT=0,pitchT=0;const wPos=new THREE.Vector3(),keys={};
+function clampWalk(v){v.x=Math.min(WB.x1,Math.max(WB.x0,v.x));v.z=Math.min(WB.z1,Math.max(WB.z0,v.z));v.y=EYE;return v}
+function enterWalk(){
+  if(walk)return;walk=true;fly=null;controls.enabled=false;
+  const d=new THREE.Vector3();camera.getWorldDirection(d);
+  yaw=yawT=Math.atan2(-d.x,-d.z);pitch=pitchT=Math.max(-.5,Math.min(.5,Math.asin(Math.max(-1,Math.min(1,d.y)))*.5));
+  wPos.copy(clampWalk(camera.position.clone()));camera.rotation.order='YXZ';camera.fov=68;camera.updateProjectionMatrix();
+  hintEl.textContent=HINT_WALK;hintEl.style.opacity=1;
+  document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v==='in'));
+}
+function exitWalk(){
+  if(!walk)return;walk=false;controls.enabled=true;camera.fov=42;camera.updateProjectionMatrix();
+  const d=new THREE.Vector3();camera.getWorldDirection(d);controls.target.copy(camera.position).addScaledVector(d,2.5);
+  hintEl.textContent=HINT_ORBIT;
+}
+const fwd=()=>new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+// stop ~35 cm before walls and wardrobes (ray at hip height skips sofas and tables; glass is see-through so it doesn't block)
+const wallRay=new THREE.Raycaster();
+function step(dir,dist){
+  if(!dist)return;const d=dir.clone().multiplyScalar(Math.sign(dist));let L=Math.abs(dist);
+  if(aptRoot){wallRay.set(new THREE.Vector3(wPos.x,1.15,wPos.z),d);wallRay.far=L+.35;
+    const h=wallRay.intersectObject(aptRoot,true).find(h=>h.object.visible&&!(h.object.material&&h.object.material.transparent));
+    if(h)L=Math.max(0,h.distance-.35)}
+  clampWalk(wPos.addScaledVector(d,L));
+}
+let drag=null;
+renderer.domElement.addEventListener('pointerdown',e=>{if(!walk)return;drag={x:e.clientX,y:e.clientY};renderer.domElement.setPointerCapture(e.pointerId);hintEl.style.opacity=0});
+renderer.domElement.addEventListener('pointermove',e=>{if(!walk||!drag)return;
+  const k=1.9/innerHeight;   // a full-screen drag turns about 110 degrees
+  yawT+=(e.clientX-drag.x)*k;pitchT=Math.max(-.75,Math.min(.75,pitchT+(e.clientY-drag.y)*k));drag={x:e.clientX,y:e.clientY}});
+addEventListener('pointerup',()=>{drag=null});
+renderer.domElement.addEventListener('wheel',e=>{if(!walk)return;e.preventDefault();hintEl.style.opacity=0;
+  step(fwd(),Math.max(-.9,Math.min(.9,-e.deltaY*.004)))},{passive:false});
+addEventListener('keydown',e=>{if(!walk)return;const k={ArrowUp:'f',KeyW:'f',ArrowDown:'b',KeyS:'b',ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r'}[e.code];if(k){keys[k]=1;e.preventDefault();hintEl.style.opacity=0}});
+addEventListener('keyup',e=>{const k={ArrowUp:'f',KeyW:'f',ArrowDown:'b',KeyS:'b',ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r'}[e.code];if(k)keys[k]=0});
+renderer.domElement.addEventListener('dblclick',e=>{if(!walk)return;e.stopImmediatePropagation();
+  const v=new THREE.Vector2(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(v,camera);
+  const hit=ray.intersectObjects(scene.children,true).find(h=>h.object.visible&&!(h.object.material&&h.object.material.transparent));
+  if(!hit)return;const p=hit.point.clone();p.y=EYE;const dir=p.clone().sub(camera.position);dir.y=0;const L=dir.length();
+  const n=hit.face?hit.face.normal.clone().transformDirection(hit.object.matrixWorld):null,floor=n&&n.y>.7&&hit.point.y<.4;
+  if(L>.2)clampWalk(wPos.copy(camera.position).addScaledVector(dir.normalize(),floor?L:Math.max(0,L-1.5)));
+},true);
+function walkTick(dt){
+  if(keys.l)yawT+=dt*1.3;if(keys.r)yawT-=dt*1.3;
+  if(keys.f||keys.b)step(fwd(),(keys.f?1:-1)*dt*1.6);
+  const a=1-Math.exp(-dt*14);           // quick ease, settles in ~0.2 s
+  yaw+=(yawT-yaw)*a;pitch+=(pitchT-pitch)*a;
+  camera.position.lerp(wPos,1-Math.exp(-dt*7));
+  camera.rotation.set(pitch,yaw,0);
+}
 // let the deck switch day/night or views
 addEventListener('message',e=>{const d=e.data||{};if(d.night!==undefined)setNight(!!d.night);if(d.view&&VIEWS[d.view])setView(d.view)});
+
+camera.position.copy(P(-60,70,40));controls.target.copy(P(0,0,0));
+setView('apt');
 
 // ------------------------------------------------------------------ loop
 const clock=new THREE.Clock(),o3=new THREE.Object3D(),mA=new THREE.Matrix4(),mB=new THREE.Matrix4(),mC=new THREE.Matrix4();
@@ -438,8 +498,12 @@ let lift=0;const tag=document.getElementById('tag');
 function setInst(mesh,i,pos,yaw,sc=1,extra=null){o3.position.copy(pos);o3.rotation.set(0,yaw,0);o3.scale.setScalar(sc);o3.updateMatrix();if(extra)o3.matrix.multiply(extra);mesh.setMatrixAt(i,o3.matrix)}
 function tick(){
   const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;
-  if(fly){const k=Math.min(1,(performance.now()-fly.s)/fly.ms),e=ease(k);camera.position.lerpVectors(fly.c0,fly.c1,e);controls.target.lerpVectors(fly.t0,fly.t1,e);if(k>=1)fly=null}
-  controls.update();
+  if(walk)walkTick(dt);
+  else{
+    if(fly){const k=Math.min(1,(performance.now()-fly.s)/fly.ms),e=ease(k);camera.position.lerpVectors(fly.c0,fly.c1,e);controls.target.lerpVectors(fly.t0,fly.t1,e);if(k>=1)fly=null}
+    controls.update();
+    if(!fly&&inApt(camera.position))enterWalk();   // zoomed or flew into the apartment
+  }
   // reveal: lift the floors above as the camera comes close to the apartment
   const dist=camera.position.distanceTo(APT);
   const want=dist<34?1:dist>70?0:1-(dist-34)/36;
