@@ -46,10 +46,8 @@ window.CLIENT = {
     booklet:       'assets/booklet-empty-ic.webp',  // חוברת ריקה (התוכנית הצבועה מונחת עליה)
     modelFull:     'assets/model-full.webp',
     modelMass:     'assets/model-mass.webp',
-    flyDay:        'assets/flythrough-day.mp4',    // מודל מאסה: סרט השכונה ביום
-    flyNight:      'assets/flythrough-night.mp4',  // ובלילה
+    flyDay:        'assets/flythrough-day.mp4',    // תצוגה מקדימה על הכרטיס של המודל
     flyDayPoster:  'assets/flythrough-day.jpg',
-    flyNightPoster:'assets/flythrough-night.jpg',
     moodLiving:    'assets/mood-living.webp',
     moodKitchen:   'assets/mood-kitchen.webp',
     tour:          'assets/tour-view.jpg'
@@ -64,7 +62,10 @@ window.CLIENT = {
   ],
 
   /* סיור וירטואלי */
-  tourUrl: 'https://edennis-web.github.io/HouseTour/'
+  tourUrl: 'https://edennis-web.github.io/HouseTour/',
+
+  /* מודל תלת ממד אינטראקטיבי (שכונה, בניין ודירה) */
+  model3dUrl: 'model3d/'
 };
 /* ===================================================================== */
 
@@ -320,7 +321,6 @@ ol.list small{display:block;font-size:14px;font-weight:300;color:rgba(var(--fg-r
 .mvid.off{opacity:0;pointer-events:none}
 .mvid video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .5s}
 .mvid video.off{opacity:0}
-#dnSeg[hidden],#vDnSeg[hidden]{display:none}
 .faceLabel{position:absolute;top:5%;right:6%;font-size:calc(var(--s)*.022);font-weight:700;letter-spacing:.1em;color:var(--fg);background:rgba(255,255,255,.88);padding:.5em 1em}
 
 /* face: renders */
@@ -501,9 +501,8 @@ ol.list small{display:block;font-size:14px;font-weight:300;color:rgba(var(--fg-r
       <!-- 02 model -->
       <div class="face f-left" data-face="left">
         <div class="modelFace" data-open="model">
-          <img id="mA" class="cover" data-img="modelFull" alt="">
-          <div id="mB" class="mvid off"><video muted loop playsinline preload="none" data-vid="flyDay" data-poster="flyDayPoster"></video><video class="off" muted loop playsinline preload="none" data-vid="flyNight" data-poster="flyNightPoster"></video></div>
-          <div class="faceLabel" id="modelLabel">מודל מלא</div>
+          <div id="mB" class="mvid"><video muted loop playsinline preload="none"></video></div>
+          <div class="faceLabel" id="modelLabel">לחצו כדי להיכנס</div>
         </div>
         <div class="tint" data-n="02"><i></i><b>מודל<br>תלת ממד</b></div>
       </div>
@@ -597,18 +596,15 @@ ol.list small{display:block;font-size:14px;font-weight:300;color:rgba(var(--fg-r
   <section class="panel" data-w="6.15,6.4,7.15,7.4">
     <div class="eyebrow" style="--cc:var(--c3);--on-cc:#fff">תוצר 02 · מודל תלת ממד</div>
     <h2>הדירה,<br><em>בתלת ממד</em></h2>
-    <p>נבנית בבלנדר מתוך תוכנית האדריכל, במידות התוכנית.</p>
+    <p>נבנית בבלנדר מתוך תוכנית האדריכל, במידות התוכנית. הקונים מסתובבים בשכונה, מתקרבים לבניין ונכנסים לדירה.</p>
     <ul class="facts">
-      <li>קירות ופתחים</li>
-      <li>ריהוט</li>
-      <li>מודל מלא ומודל מאסה</li>
-      <li>מאסה: השכונה, הבניין והדירה, ביום ובלילה</li>
-      <li>בסיס לכל ההדמיות</li>
+      <li>השכונה, הבניין והדירה במודל אחד</li>
+      <li>גוררים, מתקרבים ונכנסים פנימה</li>
+      <li>יום ולילה</li>
+      <li>גן שעשועים, אנשים ובעלי חיים</li>
     </ul>
     <div class="row">
-      <div class="seg" id="modelSeg"><button class="on" data-m="0">מודל מלא</button><button data-m="1">מודל מאסה</button></div>
-      <div class="seg" id="dnSeg" hidden><button class="on" data-dn="0">יום</button><button data-dn="1">לילה</button></div>
-      <button class="cta ghost" data-open="model"><svg class="expandIco" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 2h4v4M6 14H2v-4M14 2 9 7M2 14l5-5"/></svg>בגדול</button>
+      <button class="cta" data-open="model"><svg class="expandIco" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 2h4v4M6 14H2v-4M14 2 9 7M2 14l5-5"/></svg>כניסה למודל</button>
     </div>
   </section>
 
@@ -763,26 +759,11 @@ let rIdx=0,rTimer=0;
 const pad=n=>String(n).padStart(2,'0');
 function setRender(i){rIdx=(i+renders.length)%renders.length;rImgs.forEach((im,k)=>im.classList.toggle('on',k===rIdx));[...th.children].forEach((b,k)=>b.classList.toggle('on',k===rIdx));$('#rCap').textContent=renders[rIdx][0];$('#rNum').textContent=`${pad(rIdx+1)} / ${pad(renders.length)}`;if(viewerMode==='renders')syncViewerRender()}
 
-/* ---------- model toggle ---------- */
-const mLabels=['מודל מלא','מודל מאסה'];let modelM=0;
-let dn=0; // 0 day, 1 night
-function vidGroups(){return [$('#mB'),viewerMode==='model'&&$('#vBody .v-model .mvid')].filter(Boolean)}
-function loadVids(g){g.querySelectorAll('video').forEach(v=>{if(!v.getAttribute('src')){v.poster=IMG[v.dataset.poster];v.preload='auto';v.src=IMG[v.dataset.vid]}})}
-function syncVids(){
-  vidGroups().forEach(g=>{
-    const vs=[...g.querySelectorAll('video')],on=modelM===1&&(g.id!=='mB'||!viewerMode);
-    if(on)loadVids(g);
-    vs.forEach((v,k)=>{v.classList.toggle('off',k!==dn);if(on&&k===dn){v.play().catch(()=>{})}else v.pause()});
-  });
-}
-function setDN(n){
-  if(n===dn)return;
-  vidGroups().forEach(g=>{const vs=g.querySelectorAll('video'),a=vs[dn],b=vs[n];if(!a||!b||!a.currentTime)return;const t=a.currentTime;
-    if(b.readyState>=1)b.currentTime=t;else b.addEventListener('loadedmetadata',()=>{b.currentTime=t},{once:true})});
-  dn=n;$$('[data-dn]').forEach(b=>b.classList.toggle('on',+b.dataset.dn===n));syncVids();
-}
-function setModel(m){modelM=m;$('#mA').classList.toggle('off',m!==0);$('#mB').classList.toggle('off',m!==1);$('#modelLabel').textContent=mLabels[m];$$('[data-m]').forEach(b=>b.classList.toggle('on',+b.dataset.m===m));$$('#vBody .v-model > img, #vBody .v-model > .mvid').forEach((im,k)=>im.classList.toggle('off',k!==m));$$('#dnSeg, #vDnSeg').forEach(s=>s.hidden=m!==1);syncVids()}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b)setModel(+b.dataset.m);const d=e.target.closest('[data-dn]');if(d)setDN(+d.dataset.dn)});
+/* ---------- 3D model: looping preview on the card, interactive model in the viewer ---------- */
+const mFace=$('#mB video');
+function syncVids(){if(!mFace)return;const on=mFace.dataset.vis==='1'&&!viewerMode;
+  if(on){if(!mFace.getAttribute('src')){mFace.poster=IMG.flyDayPoster;mFace.src=IMG.flyDay}mFace.play().catch(()=>{})}else mFace.pause()}
+if(mFace){mFace.poster=IMG.flyDayPoster;new IntersectionObserver(es=>{es.forEach(e=>{mFace.dataset.vis=e.isIntersecting?'1':'0'});syncVids()},{threshold:.15}).observe(mFace)}
 
 /* ---------- compare slider on the face ---------- */
 const cmp=$('#cmp');let cmpUser=false;
@@ -813,11 +794,8 @@ const VIEWS={
     c.addEventListener('pointerup',()=>drag=false);
     $$('#vSeg button').forEach(b=>b.onclick=()=>{const im=c.querySelector('.b'),ln=c.querySelector('.ln');im.style.transition='clip-path .6s ease';ln.style.transition='left .6s ease';setCmpEl(c,+b.dataset.x);$$('#vSeg button').forEach(x=>x.classList.toggle('on',x===b))});
   }},
-  model:{ey:'תוצר 02',t:'מודל תלת ממד של הדירה',build(){
-    vBody.innerHTML=`<div class="vbox sq v-model"><img class="cover" src="${IMG.modelFull}" alt=""><div class="mvid"><video muted loop playsinline preload="none" data-vid="flyDay" data-poster="flyDayPoster"></video><video class="off" muted loop playsinline preload="none" data-vid="flyNight" data-poster="flyNightPoster"></video></div></div>`;
-    vTools.innerHTML=`<div class="seg"><button data-m="0">מודל מלא</button><button data-m="1">מודל מאסה</button></div><div class="seg" id="vDnSeg" hidden><button data-dn="0">יום</button><button data-dn="1">לילה</button></div>`;
-    $$('#vDnSeg [data-dn]').forEach(b=>b.classList.toggle('on',+b.dataset.dn===dn));
-    setModel(modelM);
+  model:{ey:'תוצר 02',t:'מודל תלת ממד',build(){
+    vBody.innerHTML=`<div class="v-tour vbox wide"><iframe src="${C.model3dUrl}" title="מודל תלת ממד" allow="fullscreen" allowfullscreen></iframe></div>`;
   }},
   renders:{ey:'תוצר 03',t:'הדמיות פנים',build(){
     vBody.innerHTML=`<div class="vbox wide v-renders">${renders.map(([n,f])=>`<img src="${f}" alt="${n}">`).join('')}<div class="cap"><span id="vrCap"></span><small id="vrNum"></small></div><button class="v-arrow prev" aria-label="הקודם">→</button><button class="v-arrow next" aria-label="הבא">←</button></div>`;
@@ -837,7 +815,7 @@ const VIEWS={
 function syncViewerRender(){$$('#vBody .v-renders img').forEach((im,k)=>im.classList.toggle('on',k===rIdx));$('#vrCap').textContent=renders[rIdx][0];$('#vrNum').textContent=`${pad(rIdx+1)} / ${pad(renders.length)}`;$$('#vFoot [data-r]').forEach((b,k)=>b.classList.toggle('on',k===rIdx))}
 function openViewer(mode){
   const v=VIEWS[mode];if(!v)return;
-  viewerMode=mode;vTools.innerHTML='';vFoot.innerHTML='';vTourState=null;
+  viewerMode=mode;vTools.innerHTML='';vFoot.innerHTML='';vTourState=null;syncVids();
   { const cc={brochure:['--c1','var(--fg)'],plan:['--c1','var(--fg)'],model:['--c3','#fff'],renders:['--c4','#fff'],tour:['--c5','var(--fg)']}[mode]; const e=$('#vEy'); e.style.setProperty('--cc',cc?`var(${cc[0]})`:''); e.style.setProperty('--on-cc',cc?cc[1]:''); }
   $('#vEy').textContent=v.ey;$('#vTitle').textContent=v.t;v.build();
   if(mode==='renders')syncViewerRender();
