@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rainbow Tel Aviv · ישראל קנדה</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;700;800&family=Montserrat:wght@300;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--ic:#F55133; --ink:#111; --sand:#F4EFE8; color-scheme:light}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:"Heebo",Arial,sans-serif; color:var(--ink); background:#fff; -webkit-font-smoothing:antialiased}
+img{display:block; max-width:100%}
+a{color:inherit; text-decoration:none}
+.hero{position:relative; min-height:100vh; display:flex; flex-direction:column; color:#fff; overflow:hidden}
+.hero > img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 60%; transform:scale(1.04); animation:zoom 14s ease-out forwards}
+@keyframes zoom{to{transform:scale(1)}}
+.hero::after{content:""; position:absolute; inset:0; background:linear-gradient(180deg,rgba(0,0,0,.45) 0%,rgba(0,0,0,0) 26%,rgba(0,0,0,0) 45%,rgba(0,0,0,.72) 100%)}
+.nav{position:relative; z-index:2; display:flex; align-items:center; justify-content:space-between; padding:26px 56px}
+.nav .lg{height:20px; filter:brightness(0) invert(1)}
+.nav ul{display:flex; gap:30px; list-style:none; margin:0; padding:0; font-size:15px; font-weight:500}
+.nav .ph{font-family:Montserrat,sans-serif; font-weight:700; font-size:15px; border:1px solid rgba(255,255,255,.6); padding:9px 18px; border-radius:999px; direction:ltr}
+.in{position:relative; z-index:2; margin-top:auto; padding:0 56px 56px; display:grid; grid-template-columns:1fr 380px; gap:48px; align-items:end}
+.k{font-family:Montserrat,sans-serif; font-weight:500; letter-spacing:.32em; font-size:13px; text-transform:uppercase; opacity:.9}
+h1{font-family:Montserrat,sans-serif; font-weight:300; font-size:92px; line-height:.95; letter-spacing:-.03em; margin:14px 0 0}
+h1 b{font-weight:700}
+.lead{font-size:24px; font-weight:300; margin:18px 0 0; max-width:560px}
+.facts{display:flex; gap:0; margin-top:34px; border-top:1px solid rgba(255,255,255,.35); padding-top:20px; max-width:720px}
+.facts div{flex:1; padding-inline-end:18px}
+.facts b{display:block; font-family:Montserrat,sans-serif; font-size:30px; font-weight:500; direction:ltr; text-align:right}
+.facts small{font-size:14px; opacity:.85}
+.form{background:#fff; color:var(--ink); border-radius:4px; padding:28px; box-shadow:0 30px 60px -30px rgba(0,0,0,.6)}
+.form h2{margin:0; font-size:24px; font-weight:800}
+.form p{margin:6px 0 18px; color:#666; font-size:15px}
+.f{border:0; border-bottom:1px solid #ddd; padding:12px 0; font-size:16px; color:#999; margin-bottom:6px}
+.sel{display:flex; gap:8px; margin:14px 0 18px}
+.sel span{flex:1; text-align:center; border:1px solid #ddd; padding:9px 0; font-size:14px; border-radius:2px}
+.sel span.on{border-color:var(--ic); color:var(--ic); font-weight:700}
+.btn{display:block; text-align:center; background:var(--ic); color:#fff; font-weight:700; font-size:17px; padding:15px; border-radius:2px}
+.form small{display:block; text-align:center; margin-top:10px; color:#999; font-size:12px}
+.am{display:grid; grid-template-columns:1.1fr 1fr; min-height:70vh}
+.am img{width:100%; height:100%; object-fit:cover}
+.am .tx{background:var(--sand); padding:72px 64px; display:flex; flex-direction:column; justify-content:center}
+.am h3{font-size:44px; font-weight:300; line-height:1.1; margin:12px 0 0}
+.am h3 b{font-weight:800}
+.am ul{list-style:none; padding:0; margin:30px 0 0; display:grid; grid-template-columns:1fr 1fr; gap:14px 24px; font-size:17px}
+.am li{border-top:1px solid rgba(0,0,0,.15); padding-top:12px}
+.k2{color:var(--ic); font-weight:700; font-size:14px; letter-spacing:.08em}
+@media (max-width:760px){
+  .nav{padding:18px 20px} .nav ul{display:none} .nav .ph{font-size:13px; padding:7px 13px}
+  .hero{min-height:100vh}
+  .hero > img{object-position:58% 50%}
+  .in{grid-template-columns:1fr; gap:22px; padding:0 20px 22px}
+  h1{font-size:54px} .lead{font-size:18px; margin-top:10px}
+  .facts{margin-top:20px; padding-top:14px} .facts b{font-size:22px} .facts small{font-size:12px}
+  .facts div:nth-child(4){display:none}
+  .form{padding:18px} .form h2{font-size:19px} .form p{display:none} .f{padding:9px 0; font-size:15px} .sel{margin:10px 0 12px} .btn{padding:13px; font-size:16px}
+  .am{grid-template-columns:1fr} .am .tx{padding:40px 22px} .am h3{font-size:32px}
+}
+</style>
+</head>
+<body>
+<section class="hero">
+  <img src="../ic/rainbow.jpg" alt="הדמיית פרויקט Rainbow בשדה דב">
+  <nav class="nav"><img class="lg" src="../ic/logo.svg" alt="ישראל קנדה"><ul><li>הפרויקט</li><li>מתקנים</li><li>דירות</li><li>מיקום</li></ul><span class="ph">*9098</span></nav>
+  <div class="in">
+    <div>
+      <span class="k">Sde Dov · Tel Aviv</span>
+      <h1><b>Rainbow</b><br>Tel Aviv</h1>
+      <p class="lead">ריזורט מגורים בקו ראשון לים. מגדל של 39 קומות ושישה בנייני בוטיק.</p>
+      <div class="facts"><div><b>459</b><small>יחידות דיור</small></div><div><b>2,000+</b><small>מ״ר מתקנים</small></div><div><b>39</b><small>קומות במגדל</small></div><div><b>2030</b><small>אכלוס ראשון</small></div></div>
+    </div>
+    <div class="form">
+      <h2>לתיאום סיור במשרד המכירות</h2>
+      <p>נחזור אליכם עוד היום עם הדירות שנשארו.</p>
+      <div class="f">שם מלא</div><div class="f">טלפון</div>
+      <div class="sel"><span>3 חד׳</span><span class="on">4 חד׳</span><span>5 חד׳</span><span>פנטהאוז</span></div>
+      <a class="btn" href="#">לתיאום סיור</a>
+      <small>ההדמיות להמחשה בלבד</small>
+    </div>
+  </div>
+</section>
+<section class="am">
+  <img src="../ic/rainbow2.jpg" alt="">
+  <div class="tx"><span class="k2">RAINBOW CLUB</span><h3>חופשה שלא נגמרת,<br><b>כל יום מחדש.</b></h3>
+    <ul><li>בריכה אולימפית</li><li>בריכת מבוגרים</li><li>חדר כושר וסטודיו</li><li>ספא וסאונות</li><li>מועדון ילדים</li><li>קונסיירז׳</li></ul></div>
+</section>
+</body>
+</html>

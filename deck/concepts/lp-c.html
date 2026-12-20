@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SHE Tel Aviv · ישראל קנדה</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;700;800&family=Playfair+Display:ital,wght@0,500;1,500&family=Montserrat:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--ic:#F55133; --ink:#121212; --mut:#77716a; --line:#e7e2db; color-scheme:light}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:"Heebo",Arial,sans-serif; color:var(--ink); background:#FBFAF8; -webkit-font-smoothing:antialiased}
+img{display:block; max-width:100%}
+.nav{display:flex; align-items:center; justify-content:space-between; padding:24px 56px}
+.nav .lg{height:18px}
+.nav .she{font-family:"Playfair Display",serif; font-size:26px; letter-spacing:.08em}
+.nav .tel{font-family:Montserrat,sans-serif; font-weight:600; font-size:14px; direction:ltr}
+.grid{display:grid; grid-template-columns:1fr 1.15fr; gap:56px; padding:10px 56px 56px; align-items:stretch; min-height:calc(100vh - 74px)}
+.tx{display:flex; flex-direction:column; justify-content:center}
+.k{font-family:Montserrat,sans-serif; font-size:12.5px; letter-spacing:.3em; color:var(--mut); text-transform:uppercase}
+h1{font-family:"Playfair Display","Heebo",serif; font-weight:500; font-size:76px; line-height:1; margin:16px 0 0; letter-spacing:-.01em}
+h1 i{color:var(--ic)}
+.lead{font-size:20px; color:#3d3a36; line-height:1.5; margin:22px 0 0; max-width:470px; font-weight:300}
+.types{margin-top:30px; border-top:1px solid var(--line)}
+.t{display:grid; grid-template-columns:60px 1fr auto; align-items:center; padding:13px 0; border-bottom:1px solid var(--line); font-size:16px}
+.t b{font-family:Montserrat,sans-serif; font-weight:600; font-size:20px}
+.t span{color:var(--mut)}
+.t em{font-style:normal; font-family:Montserrat,sans-serif; font-size:15px; direction:ltr}
+.ctas{display:flex; gap:12px; margin-top:26px}
+.ctas a{padding:15px 24px; font-weight:700; font-size:16px; border-radius:999px; text-decoration:none}
+.ctas .p{background:var(--ink); color:#fff} .ctas .s{border:1.5px solid var(--ink); color:var(--ink)}
+.col{display:grid; grid-template-columns:1.3fr 1fr; grid-template-rows:1fr 1fr; gap:14px}
+.col img{width:100%; height:100%; object-fit:cover; border-radius:6px}
+.col .a{grid-row:1 / span 2}
+.cap{position:relative}
+.cap small{position:absolute; bottom:12px; right:12px; background:rgba(255,255,255,.92); padding:6px 11px; font-size:12.5px; border-radius:999px; font-weight:500}
+@media (max-width:760px){
+  .nav{padding:16px 18px} .nav .she{font-size:20px} .nav .tel{font-size:12.5px} .nav .lg{height:14px}
+  .grid{grid-template-columns:1fr; gap:18px; padding:0 18px 28px}
+  .col{order:-1; height:250px; grid-template-columns:1.5fr 1fr}
+  h1{font-size:42px; margin-top:10px} .lead{font-size:16px; margin-top:12px}
+  .types{margin-top:16px} .t{padding:9px 0; font-size:14px; grid-template-columns:44px 1fr auto} .t b{font-size:16px} .t em{font-size:13px}
+  .ctas{margin-top:16px} .ctas a{padding:12px 18px; font-size:14.5px}
+}
+</style>
+</head>
+<body>
+<nav class="nav"><img class="lg" src="../ic/logo.svg" alt="ישראל קנדה"><span class="she">SHE</span><span class="tel">*9098</span></nav>
+<main class="grid">
+  <section class="tx">
+    <span class="k">Herzl · Yehuda Halevi</span>
+    <h1>לא עוד מגדל.<br><i>מונומנט.</i></h1>
+    <p class="lead">102 דירות ב-13 קומות מגורים בלב תל אביב, עם בריכת אינפיניטי, ספא וטרקלין עסקים מעל העיר.</p>
+    <div class="types">
+      <div class="t"><b>S</b><span>דירות קומפקטיות</span><em>45–50 m²</em></div>
+      <div class="t"><b>M·L</b><span>דירות לזוגות ומשפחות</span><em>70–90 m²</em></div>
+      <div class="t"><b>XL</b><span>דירות גדולות ופנטהאוזים</span><em>130–191 m²</em></div>
+    </div>
+    <div class="ctas"><a class="p" href="#">לקביעת פגישה</a><a class="s" href="#">למפרט ולתוכניות</a></div>
+  </section>
+  <section class="col">
+    <div class="cap a"><img src="../ic/she.jpg" alt="הדמיית מגדל SHE"><small>הדמיה להמחשה</small></div>
+    <div class="cap"><img src="../ic/out-mood-living.jpg" alt=""><small>הדמיית פנים</small></div>
+    <img src="../ic/out-render-3.jpg" alt="">
+  </section>
+</main>
+</body>
+</html>
