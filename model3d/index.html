@@ -652,7 +652,7 @@ function introTick(){const T=(performance.now()-intro.s)/1000;let c,g;
   ICB.forEach(b=>b.want=T<5.2?0:T<10.8?1:b.ours&&T<14.5?1:0);
   if(T>14.2)aptMark=1;
   if(T>16.5){endIntro();document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v==='bldg'))}}
-function setView(k){if(k==='city'){playIntro();return}endIntro();exitWalk();flyTo(...VIEWS[k]);document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===k))}
+function setView(k){if(k==='city'&&!started){playIntro();return}endIntro();exitWalk();flyTo(...(k==='city'?[SH.c1,SH.t1,2200]:VIEWS[k]));ICB.forEach(b=>b.want=k==='city'||(k==='hood'&&b.ours)?1:0);document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===k))}
 document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>setView(b.dataset.v));
 // double click: fly toward that point
 const ray=new THREE.Raycaster();
