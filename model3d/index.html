@@ -40,6 +40,7 @@ canvas{display:block;touch-action:none}
 <div id="hint">גררו לסיבוב · גלגלת או צביטה לזום · לחיצה כפולה כדי להתקרב לנקודה</div>
 <div id="tag">הדירה שלכם · קומה 9</div>
 <div id="cap"></div>
+<style>#hint,#cap{display:none!important}</style>
 <div id="rooms"><div class="seg" id="roomBar"></div><div class="seg"><button id="dimBtn" type="button">📏 הצג מידות</button></div></div>
 <div id="fade"></div>
 <div id="ui">
@@ -648,7 +649,7 @@ function introTick(){const T=(performance.now()-intro.s)/1000;let c,g;
   else if(T<10.5){c=SH.c1.clone();g=SH.t1.clone()}
   else{const e=ease(Math.min(1,(T-10.5)/5.5));c=SH.c1.clone().lerp(SH.c2,e);g=SH.t1.clone().lerp(SH.t2,e);c.y+=Math.sin(e*Math.PI)*60}
   camera.position.copy(c);controls.target.copy(g);
-  caption(T<5?'תל אביב, מבט על העיר':T<11?'הבניינים של ישראל קנדה בעיר':'הבניין שלכם, והדירה שלכם בקומה 9');
+  caption(T<5?'':T<11?'הבניינים של ישראל קנדה בעיר':'הבניין שלכם, והדירה שלכם בקומה 9');
   ICB.forEach(b=>b.want=T<5.2?0:T<10.8?1:b.ours&&T<14.5?1:0);
   if(T>14.2)aptMark=1;
   if(T>16.5){endIntro();document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v==='bldg'))}}
