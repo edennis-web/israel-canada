@@ -1458,7 +1458,7 @@ body.ic-on .hd-ic{opacity:1}
   <section class="slide" data-name="היום">
     <div class="in agd">
       <h2><span class="ln" style="--i:0"><span>על הפרק</span></span></h2>
-      <ol><li class="fd" style="--i:2"><button data-to="המודל החדש"><span>1</span><b>המודל החדש שלנו</b><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 8H3M7 4L3 8l4 4"/></svg></button></li><li class="fd" style="--i:3"><button data-to="agents"><span>2</span><b>איך זה עובד</b><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 8H3M7 4L3 8l4 4"/></svg></button></li><li class="fd" style="--i:4"><button data-to="ניסו ונהנו"><span>3</span><b>מהעבודות שלנו</b><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 8H3M7 4L3 8l4 4"/></svg></button></li><li class="fd" style="--i:5"><button data-to="plan"><span>4</span><b>החודש הראשון</b><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 8H3M7 4L3 8l4 4"/></svg></button></li></ol>
+      <ol><li class="fd" style="--i:2"><button data-to="המודל החדש"><span>1</span><b>המודל החדש שלנו</b><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 8H3M7 4L3 8l4 4"/></svg></button></li><li class="fd" style="--i:3"><button data-to="agents"><span>2</span><b>איך זה עובד</b><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 8H3M7 4L3 8l4 4"/></svg></button></li><li class="fd" style="--i:4"><button data-to="ניסו ונהנו"><span>3</span><b>מהעבודות שלנו</b><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 8H3M7 4L3 8l4 4"/></svg></button></li></ol>
     </div>
   </section>
   <section class="slide" data-name="המודל החדש">
@@ -1491,7 +1491,6 @@ body.ic-on .hd-ic{opacity:1}
       <button type="button" class="tbtn fd" id="workBtn" aria-haspopup="dialog" style="--i:4">לפרויקטים שלנו<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
     </div>
   </section>
-  <section class="slide icx" data-name="plan" data-b="2" aria-label="plan"></section>
   <section class="slide close" data-name="close">
     <div class="in cmain">
       <h1 class="lct" lang="en" dir="ltr"><span class="ln" style="--i:0"><span>let’s <span class="cr">create</span> together</span></span></h1>
@@ -5191,7 +5190,7 @@ odlg.addEventListener('click', e => { if (e.target === odlg) odlg.close(); });
 /* ---------- slides ---------- */
 const slides = $$('.slide'), N = slides.length;
 const ICM = 1;
-const BX = $('#bx'), IC0 = slides.findIndex(s => s.dataset.name === 'המודל החדש'), IC1 = slides.findIndex(s => s.dataset.name === 'plan');
+const BX = $('#bx'), IC0 = slides.findIndex(s => s.dataset.name === 'המודל החדש'), IC1 = slides.findIndex(s => s.dataset.name === 'ניסו ונהנו');
 let bReady = false, bWant = null;
 const sendB = n => { bWant = n; if (bReady) try { BX.contentWindow.postMessage({t:'b-show', i:n}, '*'); } catch (_) {} };
 const bUp = () => { bReady = true; if (bWant != null) sendB(bWant); };
