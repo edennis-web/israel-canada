@@ -25,6 +25,7 @@ canvas{display:block;touch-action:none}
 .rlab{position:fixed;left:0;top:0;transform:translate(-50%,-50%);display:none;align-items:center;gap:6px;color:#0e3b36;background:rgba(95,240,217,.92);font:600 13px/1 system-ui,sans-serif;padding:7px 11px;border-radius:999px;cursor:pointer;white-space:nowrap;box-shadow:0 6px 18px -6px rgba(0,0,0,.4);transition:background .2s}
 .rlab:before{content:"";width:7px;height:7px;border-radius:50%;background:#0e3b36}
 .rlab:hover{background:#fff}
+#fade{position:fixed;inset:0;background:#0b0d10;opacity:0;pointer-events:none;transition:opacity .22s}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
@@ -36,6 +37,7 @@ canvas{display:block;touch-action:none}
 <div id="tag">הדירה שלכם · קומה 9</div>
 <div id="rooms"><div class="seg" id="roomBar"></div></div>
 <div id="rlabs"></div>
+<div id="fade"></div>
 <div id="ui">
   <div class="seg" id="views">
     <button data-v="hood">השכונה</button><button data-v="play">גן שעשועים</button><button data-v="bldg">הבניין</button><button data-v="apt" class="on">הדירה</button><button data-v="in">בפנים</button>
@@ -444,17 +446,12 @@ const HINT_ORBIT=hintEl.textContent,HINT_WALK='לחצו על שם של חדר כ
 // three.js coords: x = Blender x, z = -Blender y (apartment + balcony)
 const WB={x0:-7.0,x1:4.95,z0:-6.1,z1:6.0};
 const inApt=p=>p.x>WB.x0-.3&&p.x<WB.x1+.3&&p.z>WB.z0-.3&&p.z<WB.z1+.3&&p.y>-.3&&p.y<3.2;
-// standpoints and doorways from the house tour (Blender x,y)
+// standpoints from the house tour (Blender x,y)
 const ROOMS=[
-  {id:'ent',label:'כניסה',p:[0.80,-2.35]},{id:'liv',label:'סלון',p:[-3.6,-2.65]},{id:'kit',label:'מטבח',p:[-2.8,-4.9]},
-  {id:'din',label:'פינת אוכל',p:[0.1,-0.8]},{id:'hall',label:'מסדרון',p:[0.0,0.75]},{id:'mst',label:'חדר הורים',p:[-2.4,3.1]},
-  {id:'b1',label:'מקלחת הורים',p:[-3.6,1.1]},{id:'bed',label:'חדר שינה',p:[0.4,3.3]},{id:'mmd',label:'ממ״ד',p:[3.7,2.5]},
-  {id:'b2',label:'חדר רחצה',p:[3.85,-1.3]},{id:'bal',label:'מרפסת',p:[-6.1,-2.5]}];
-const LINKS={ent:[['liv'],['din'],['hall'],['bal']],liv:[['ent'],['kit'],['din'],['bal']],kit:[['liv'],['din'],['hall']],
-  din:[['ent'],['liv'],['kit'],['hall'],['bal'],['b2',[3.55,-.75]]],
-  hall:[['ent'],['kit'],['din'],['mst',[-1.06,1.85]],['bed',[.83,1.5]],['mmd',[3.95,1.69]],['b2',[3.55,-.75]]],
-  mst:[['hall',[-1.06,2.15]],['b1',[-2.95,1.75]]],b1:[['mst',[-2.95,1.75]]],bed:[['hall',[.83,1.2]]],mmd:[['hall',[4.1,1.5]]],
-  b2:[['hall',[3.55,-.75]],['din',[3.55,-.75]]],bal:[['liv'],['ent'],['din']]};
+  {id:'ent',label:'כניסה',p:[0.80,-2.35],yaw:Math.PI/2},{id:'liv',label:'סלון',p:[-3.6,-2.65]},{id:'kit',label:'מטבח',p:[-2.2,-3.0],yaw:2.7},
+  {id:'din',label:'פינת אוכל',p:[0.1,-0.8]},{id:'mst',label:'חדר הורים',p:[-2.4,3.1]},
+  {id:'bed',label:'חדר שינה',p:[0.4,3.3]},{id:'mmd',label:'ממ״ד',p:[3.7,2.5]},
+  {id:'bal',label:'מרפסת',p:[-6.1,-2.5]}];
 const V2=(p,y=EYE)=>new THREE.Vector3(p[0],y,-p[1]);
 ROOMS.forEach(r=>r.v=V2(r.p));
 let walk=false,yaw=0,pitch=0,yawT=0,pitchT=0,path=null;const wPos=new THREE.Vector3(),keys={};
@@ -465,19 +462,17 @@ const wallRay=new THREE.Raycaster();
 function blocked(a,b){if(!aptRoot)return Infinity;const d=b.clone().sub(a);d.y=0;const L=d.length();if(L<.01)return Infinity;
   wallRay.set(new THREE.Vector3(a.x,1.15,a.z),d.normalize());wallRay.far=L;const h=wallRay.intersectObject(aptRoot,true).find(solid);return h?h.distance:Infinity}
 const nearestRoom=(v,seeing)=>ROOMS.map(r=>({r,d:r.v.distanceTo(v)})).sort((a,b)=>a.d-b.d).find(o=>!seeing||blocked(v,o.r.v)===Infinity)?.r||null;
-// route through the tour graph (breadth first), passing doorways
-function route(fromId,toId){const prev={[fromId]:null},q=[fromId];
-  while(q.length){const c=q.shift();if(c===toId)break;for(const [n,via] of LINKS[c]||[])if(!(n in prev)){prev[n]={c,via};q.push(n)}}
-  if(!(toId in prev))return null;const pts=[];let c=toId;
-  while(prev[c]){const {c:p,via}=prev[c];pts.unshift(ROOMS.find(r=>r.id===c).v.clone());if(via)pts.unshift(V2(via));c=p}return pts}
-function goTo(target,roomId){
-  const from=wPos.clone();let pts;
-  if(blocked(from,target)===Infinity)pts=[target.clone()];
-  else{const a=nearestRoom(from,true),b=roomId?ROOMS.find(r=>r.id===roomId):nearestRoom(target,true);
-    pts=a&&b?[a.v.clone(),...(route(a.id,b.id)||[])]:null;if(pts&&!roomId)pts.push(target.clone())}
-  if(!pts||!pts.length)return;path=pts;hintEl.style.opacity=0;
-}
-function goRoom(id){goTo(ROOMS.find(r=>r.id===id).v,id)}
+// short clear walks glide; anything else is a quick fade straight to the spot (no tour through the flat)
+const fadeEl=document.getElementById('fade');let jumping=false;
+function bestYaw(v){   // face the most open part of the room (wide view, capped so windows don't win)
+  let best=yaw,bs=-1;const F=[];for(let i=0;i<36;i++){const a=i/36*Math.PI*2,t=v.clone().add(new THREE.Vector3(-Math.sin(a)*6,0,-Math.cos(a)*6));F.push(Math.min(6,blocked(v,t)))}
+  for(let i=0;i<36;i++){let sc=0;for(let j=-4;j<=4;j++)sc+=F[(i+j+36)%36];if(sc>bs){bs=sc;best=i/36*Math.PI*2}}return best}
+function jumpTo(v,face){if(jumping)return;jumping=true;path=null;hintEl.style.opacity=0;fadeEl.style.opacity=1;
+  setTimeout(()=>{wPos.copy(v);camera.position.copy(v);const y=face??yaw;yaw=yawT=yaw+angDiff(yaw,y);pitch=pitchT=-.05;camera.rotation.set(pitch,yaw,0);
+    fadeEl.style.opacity=0;jumping=false},240)}
+function goTo(target){const d=target.clone().sub(wPos);d.y=0;
+  if(d.length()<4&&blocked(wPos,target)===Infinity)path=[target.clone()];else jumpTo(target)}
+function goRoom(id){const r=ROOMS.find(r=>r.id===id);if(r.yaw===undefined)r.yaw=bestYaw(r.v);jumpTo(r.v,r.yaw)}
 // room bar + floor markers with labels
 const roomBar=document.getElementById('roomBar'),rlabs=document.getElementById('rlabs'),roomsEl=document.getElementById('rooms');
 const ringGeo=new THREE.RingGeometry(.2,.28,40).rotateX(-Math.PI/2),ringMat=new THREE.MeshBasicMaterial({color:0x5ff0d9,transparent:true,opacity:.85,depthWrite:false});
