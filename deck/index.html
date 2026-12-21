@@ -1374,6 +1374,7 @@ body.ic-on .hd-ic{opacity:1}
 /* Moveo Create language: buttons and tags are small rectangles with softly rounded corners, boxes one radius */
 .mh span,.mch em,.mchips span,.mcv span,.lpx p,.tbtn{border-radius:6.5px!important}
 .mc{border-radius:16px!important}
+.slide.mstep{display:none!important}
 .mcv span:hover,.tbtn:hover{background:#4f6bff!important;color:#fff!important;box-shadow:none!important}
 </style>
 </head>
@@ -1481,6 +1482,8 @@ body.ic-on .hd-ic{opacity:1}
       </div>
     </div>
   </section>
+  <section class="slide mstep" data-name="המודל החדש 1" data-ms="1" aria-hidden="true"></section>
+  <section class="slide mstep" data-name="המודל החדש 2" data-ms="2" aria-hidden="true"></section>
   <section class="slide icx" data-name="agents" data-b="1" aria-label="agents"></section>
   <section class="slide" data-name="ניסו ונהנו">
     <div class="in tried">
@@ -3529,7 +3532,7 @@ dialog#dlg::backdrop{background:rgba(17,17,17,.42)!important; backdrop-filter:bl
 &lt;/section&gt;
 &lt;section class=&quot;work&quot; id=&quot;work&quot;&gt;
   &lt;div class=&quot;wrap pl&quot;&gt;
-    &lt;span class=&quot;eyebrow&quot;&gt;איך נעבוד יחד&lt;/span&gt;
+    &lt;span class=&quot;eyebrow&quot;&gt;איך נוכל לעבוד יחד&lt;/span&gt;
     &lt;h2&gt;החודש הראשון&lt;/h2&gt;
     &lt;div class=&quot;pl-tlw&quot;&gt;&lt;canvas class=&quot;pl-ml&quot; aria-hidden=&quot;true&quot;&gt;&lt;/canvas&gt;&lt;ol class=&quot;pl-tl&quot;&gt;
       &lt;li&gt;&lt;i&gt;01&lt;/i&gt;&lt;small&gt;שבוע 1&lt;/small&gt;&lt;b&gt;תעדוף משותף&lt;/b&gt;&lt;p&gt;מגדירים יעדים ובוחרים אייג׳נט ראשון.&lt;/p&gt;&lt;/li&gt;
@@ -4714,7 +4717,7 @@ function agWires() {
 addEventListener('resize', agWires);
 /* the model: the old card opens first, then the new one */
 function mOpen(b, on) { const c = b.parentNode; c.classList.toggle('op', on); b.setAttribute('aria-expanded', on); b.tabIndex = on ? -1 : 0; $('.mg').classList.toggle('s1', $('.mold').classList.contains('op')); $('.mg').classList.toggle('s2', $('.mnew').classList.contains('op')); }
-$$('.mcv').forEach(b => b.onclick = () => mOpen(b, true));
+$$('.mcv').forEach(b => b.onclick = () => { const M = slides.findIndex(s => s.dataset.name === 'המודל החדש'); go(M + (b.closest('.mold') ? 1 : 2)); });
 /* pop-up attractions */
 $$('.pick button').forEach(b => b.onclick = () => { const on = b.getAttribute('aria-pressed') !== 'true'; $$('.pick button').forEach(x => x.setAttribute('aria-pressed', on && x === b)); $$('.spot g').forEach(g => g.classList.toggle('on', on && g.dataset.s === b.dataset.s)); });
 /* logo: the bar itself fills up with the new colours */
@@ -4940,6 +4943,7 @@ odlg.addEventListener('click', e => { if (e.target === odlg) odlg.close(); });
 
 /* ---------- slides ---------- */
 const slides = $$('.slide'), N = slides.length;
+const ICM = 1;
 const BX = $('#bx'), IC0 = slides.findIndex(s => s.dataset.name === 'המודל החדש'), IC1 = slides.findIndex(s => s.dataset.name === 'plan');
 let bReady = false, bWant = null;
 const sendB = n => { bWant = n; if (bReady) try { BX.contentWindow.postMessage({t:'b-show', i:n}, '*'); } catch (_) {} };
@@ -4985,7 +4989,10 @@ function go(i) {
   document.body.classList.toggle('ic-on', i >= IC0 && i <= IC1);
   if (xb != null) sendB(+xb); else if (document.activeElement === BX) { BX.blur(); window.focus(); }
   if (slides[i].dataset.name === 'אייג׳נטים') agWires();
-  if (slides[i].dataset.name === 'המודל החדש') $$('.mcv').forEach(b => mOpen(b, false));
+  { const M = slides.findIndex(s => s.dataset.name === 'המודל החדש');
+    if (i >= M && i <= M + 2) { const st = i - M, m = slides[M];
+      m.classList.add('on'); m.classList.remove('past'); m.inert = false; fit(m);
+      mOpen($('.mold .mcv'), st >= 1); mOpen($('.mnew .mcv'), st >= 2); } }
   if (slides[was] && slides[was].dataset.name === 'פופ-אפ') { $$('.pick button').forEach(x => x.setAttribute('aria-pressed', false)); $$('.spot g').forEach(g => g.classList.remove('on')); }
   if (i === SITE) { fitSite(); frame.src = D.site + '?t=' + Date.now(); }
   if (i === MEDIA) mediaOn(true); else if (was === MEDIA) mediaOn(false);
