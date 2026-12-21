@@ -18,6 +18,13 @@ canvas{display:block;touch-action:none}
 #load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#dfe5e8;color:#2a2f36;font-size:15px;transition:opacity .8s;z-index:5}
 #load i{display:block;width:180px;height:3px;background:rgba(0,0,0,.1);border-radius:3px;overflow:hidden}
 #load b{display:block;height:100%;width:0;background:#2a2f36;transition:width .3s}
+#rooms{position:fixed;left:0;right:0;bottom:70px;display:none;justify-content:center;padding:0 12px;pointer-events:none}
+#rooms.show{display:flex}
+#rooms .seg{flex-wrap:wrap;justify-content:center;max-width:860px}
+#rooms button{font-size:13px;padding:7px 11px}
+.rlab{position:fixed;left:0;top:0;transform:translate(-50%,-50%);display:none;align-items:center;gap:6px;color:#0e3b36;background:rgba(95,240,217,.92);font:600 13px/1 system-ui,sans-serif;padding:7px 11px;border-radius:999px;cursor:pointer;white-space:nowrap;box-shadow:0 6px 18px -6px rgba(0,0,0,.4);transition:background .2s}
+.rlab:before{content:"";width:7px;height:7px;border-radius:50%;background:#0e3b36}
+.rlab:hover{background:#fff}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
@@ -27,6 +34,8 @@ canvas{display:block;touch-action:none}
 <div id="load"><div>טוען את המודל…</div><i><b id="bar"></b></i></div>
 <div id="hint">גררו לסיבוב · גלגלת או צביטה לזום · לחיצה כפולה כדי להתקרב לנקודה</div>
 <div id="tag">הדירה שלכם · קומה 9</div>
+<div id="rooms"><div class="seg" id="roomBar"></div></div>
+<div id="rlabs"></div>
 <div id="ui">
   <div class="seg" id="views">
     <button data-v="hood">השכונה</button><button data-v="play">גן שעשועים</button><button data-v="bldg">הבניין</button><button data-v="apt" class="on">הדירה</button><button data-v="in">בפנים</button>
@@ -409,7 +418,7 @@ const VIEWS={
   hood:[P(330,250,170),P(-40,0,-20)],
   bldg:[P(-58,64,10),P(6,-6,-6)],
   apt:[P(-11,12.5,17),P(0,0,.5)],
-  in:[P(1.2,-1.2,1.65),P(-4.5,-3.2,1.1)],
+  in:[P(.8,-2.35,1.6),P(-3.6,-2.65,1.35)],
   play:[P(PG.x+13,PG.y-16,G+7),P(PG.x-1,PG.y,G+.5)],
 };
 let fly=null;
@@ -428,62 +437,125 @@ renderer.domElement.addEventListener('dblclick',e=>{
 controls.addEventListener('start',()=>{fly=null;document.getElementById('hint').style.opacity=0});
 
 // ------------------------------------------------------------------ walk mode inside the apartment
-// Stand at eye height, drag to look around, wheel / arrows to walk, double-click to step to a spot.
-// Movement eases in a few frames and stops; no orbiting or drifting.
+// Like the house tour: room markers and a room bar glide you room to room through the doorways.
+// Drag looks around slowly, arrows / wheel take small steps, a click on the floor walks there.
 const EYE=1.6,hintEl=document.getElementById('hint');
-const HINT_ORBIT=hintEl.textContent,HINT_WALK='גררו כדי להסתכל סביב · גלגלת או חצים כדי ללכת · לחיצה כפולה כדי לעבור לנקודה';
+const HINT_ORBIT=hintEl.textContent,HINT_WALK='לחצו על שם של חדר כדי לעבור אליו · גררו כדי להסתכל סביב';
 // three.js coords: x = Blender x, z = -Blender y (apartment + balcony)
 const WB={x0:-7.0,x1:4.95,z0:-6.1,z1:6.0};
 const inApt=p=>p.x>WB.x0-.3&&p.x<WB.x1+.3&&p.z>WB.z0-.3&&p.z<WB.z1+.3&&p.y>-.3&&p.y<3.2;
-let walk=false,yaw=0,pitch=0,yawT=0,pitchT=0;const wPos=new THREE.Vector3(),keys={};
+// standpoints and doorways from the house tour (Blender x,y)
+const ROOMS=[
+  {id:'ent',label:'כניסה',p:[0.80,-2.35]},{id:'liv',label:'סלון',p:[-3.6,-2.65]},{id:'kit',label:'מטבח',p:[-2.8,-4.9]},
+  {id:'din',label:'פינת אוכל',p:[0.1,-0.8]},{id:'hall',label:'מסדרון',p:[0.0,0.75]},{id:'mst',label:'חדר הורים',p:[-2.4,3.1]},
+  {id:'b1',label:'מקלחת הורים',p:[-3.6,1.1]},{id:'bed',label:'חדר שינה',p:[0.4,3.3]},{id:'mmd',label:'ממ״ד',p:[3.7,2.5]},
+  {id:'b2',label:'חדר רחצה',p:[3.85,-1.3]},{id:'bal',label:'מרפסת',p:[-6.1,-2.5]}];
+const LINKS={ent:[['liv'],['din'],['hall'],['bal']],liv:[['ent'],['kit'],['din'],['bal']],kit:[['liv'],['din'],['hall']],
+  din:[['ent'],['liv'],['kit'],['hall'],['bal'],['b2',[3.55,-.75]]],
+  hall:[['ent'],['kit'],['din'],['mst',[-1.06,1.85]],['bed',[.83,1.5]],['mmd',[3.95,1.69]],['b2',[3.55,-.75]]],
+  mst:[['hall',[-1.06,2.15]],['b1',[-2.95,1.75]]],b1:[['mst',[-2.95,1.75]]],bed:[['hall',[.83,1.2]]],mmd:[['hall',[4.1,1.5]]],
+  b2:[['hall',[3.55,-.75]],['din',[3.55,-.75]]],bal:[['liv'],['ent'],['din']]};
+const V2=(p,y=EYE)=>new THREE.Vector3(p[0],y,-p[1]);
+ROOMS.forEach(r=>r.v=V2(r.p));
+let walk=false,yaw=0,pitch=0,yawT=0,pitchT=0,path=null;const wPos=new THREE.Vector3(),keys={};
 function clampWalk(v){v.x=Math.min(WB.x1,Math.max(WB.x0,v.x));v.z=Math.min(WB.z1,Math.max(WB.z0,v.z));v.y=EYE;return v}
+const solid=h=>h.object.visible&&!(h.object.material&&h.object.material.transparent);
+const wallRay=new THREE.Raycaster();
+// free distance from a to b at hip height (Infinity when clear)
+function blocked(a,b){if(!aptRoot)return Infinity;const d=b.clone().sub(a);d.y=0;const L=d.length();if(L<.01)return Infinity;
+  wallRay.set(new THREE.Vector3(a.x,1.15,a.z),d.normalize());wallRay.far=L;const h=wallRay.intersectObject(aptRoot,true).find(solid);return h?h.distance:Infinity}
+const nearestRoom=(v,seeing)=>ROOMS.map(r=>({r,d:r.v.distanceTo(v)})).sort((a,b)=>a.d-b.d).find(o=>!seeing||blocked(v,o.r.v)===Infinity)?.r||null;
+// route through the tour graph (breadth first), passing doorways
+function route(fromId,toId){const prev={[fromId]:null},q=[fromId];
+  while(q.length){const c=q.shift();if(c===toId)break;for(const [n,via] of LINKS[c]||[])if(!(n in prev)){prev[n]={c,via};q.push(n)}}
+  if(!(toId in prev))return null;const pts=[];let c=toId;
+  while(prev[c]){const {c:p,via}=prev[c];pts.unshift(ROOMS.find(r=>r.id===c).v.clone());if(via)pts.unshift(V2(via));c=p}return pts}
+function goTo(target,roomId){
+  const from=wPos.clone();let pts;
+  if(blocked(from,target)===Infinity)pts=[target.clone()];
+  else{const a=nearestRoom(from,true),b=roomId?ROOMS.find(r=>r.id===roomId):nearestRoom(target,true);
+    pts=a&&b?[a.v.clone(),...(route(a.id,b.id)||[])]:null;if(pts&&!roomId)pts.push(target.clone())}
+  if(!pts||!pts.length)return;path=pts;hintEl.style.opacity=0;
+}
+function goRoom(id){goTo(ROOMS.find(r=>r.id===id).v,id)}
+// room bar + floor markers with labels
+const roomBar=document.getElementById('roomBar'),rlabs=document.getElementById('rlabs'),roomsEl=document.getElementById('rooms');
+const ringGeo=new THREE.RingGeometry(.2,.28,40).rotateX(-Math.PI/2),ringMat=new THREE.MeshBasicMaterial({color:0x5ff0d9,transparent:true,opacity:.85,depthWrite:false});
+ROOMS.forEach(r=>{
+  const b=document.createElement('button');b.textContent=r.label;b.onclick=()=>goRoom(r.id);roomBar.appendChild(b);r.btn=b;
+  const l=document.createElement('div');l.className='rlab';l.textContent=r.label;l.onclick=()=>goRoom(r.id);rlabs.appendChild(l);r.lab=l;
+  r.ring=new THREE.Mesh(ringGeo,ringMat);r.ring.position.copy(V2(r.p,.03));r.ring.visible=false;r.ring.renderOrder=2;scene.add(r.ring);r.vis=false});
+let labFrame=0;const tmpV=new THREE.Vector3();
+function updateLabels(){
+  const here=nearestRoom(wPos,false),check=(labFrame++%8)===0;
+  ROOMS.forEach(r=>{r.btn.classList.toggle('on',r===here&&r.v.distanceTo(wPos)<1.3);
+    const fl=V2(r.p,.05),d=fl.distanceTo(camera.position);
+    if(check){const hp=V2(r.p,1.0),dh=hp.distanceTo(camera.position);   // occlusion tested at hip height so sofas and tables don't hide it
+      r.vis=d>1.1&&d<9&&(()=>{ray.set(camera.position,hp.clone().sub(camera.position).normalize());ray.far=dh;
+      const h=ray.intersectObject(aptRoot||scene,true).find(solid);return !h||h.distance>dh-.3})()}
+    tmpV.copy(fl).project(camera);const on=r.vis&&tmpV.z<1&&Math.abs(tmpV.x)<1.05&&Math.abs(tmpV.y)<1.05;
+    r.ring.visible=on;r.lab.style.display=on?'flex':'none';
+    if(on){r.lab.style.transform=`translate(${(tmpV.x*.5+.5)*innerWidth}px,${(-tmpV.y*.5+.5)*innerHeight}px) translate(-50%,-150%)`}});
+  ray.far=Infinity;
+}
 function enterWalk(){
-  if(walk)return;walk=true;fly=null;controls.enabled=false;
+  if(walk)return;walk=true;fly=null;controls.enabled=false;path=null;
   const d=new THREE.Vector3();camera.getWorldDirection(d);
-  yaw=yawT=Math.atan2(-d.x,-d.z);pitch=pitchT=Math.max(-.5,Math.min(.5,Math.asin(Math.max(-1,Math.min(1,d.y)))*.5));
-  wPos.copy(clampWalk(camera.position.clone()));camera.rotation.order='YXZ';camera.fov=68;camera.updateProjectionMatrix();
-  hintEl.textContent=HINT_WALK;hintEl.style.opacity=1;
+  yaw=yawT=Math.atan2(-d.x,-d.z);pitch=pitchT=Math.max(-.3,Math.min(.3,Math.asin(Math.max(-1,Math.min(1,d.y)))*.5));
+  wPos.copy(clampWalk(camera.position.clone()));camera.rotation.order='YXZ';camera.fov=70;camera.updateProjectionMatrix();
+  hintEl.textContent=HINT_WALK;hintEl.style.opacity=1;roomsEl.classList.add('show');
   document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v==='in'));
 }
 function exitWalk(){
-  if(!walk)return;walk=false;controls.enabled=true;camera.fov=42;camera.updateProjectionMatrix();
+  if(!walk)return;walk=false;path=null;controls.enabled=true;camera.fov=42;camera.updateProjectionMatrix();
   const d=new THREE.Vector3();camera.getWorldDirection(d);controls.target.copy(camera.position).addScaledVector(d,2.5);
-  hintEl.textContent=HINT_ORBIT;
+  hintEl.textContent=HINT_ORBIT;roomsEl.classList.remove('show');ROOMS.forEach(r=>{r.ring.visible=false;r.lab.style.display='none'});
 }
 const fwd=()=>new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
-// stop ~35 cm before walls and wardrobes (ray at hip height skips sofas and tables; glass is see-through so it doesn't block)
-const wallRay=new THREE.Raycaster();
+// small step, stopping ~40 cm before walls and wardrobes
 function step(dir,dist){
   if(!dist)return;const d=dir.clone().multiplyScalar(Math.sign(dist));let L=Math.abs(dist);
-  if(aptRoot){wallRay.set(new THREE.Vector3(wPos.x,1.15,wPos.z),d);wallRay.far=L+.35;
-    const h=wallRay.intersectObject(aptRoot,true).find(h=>h.object.visible&&!(h.object.material&&h.object.material.transparent));
-    if(h)L=Math.max(0,h.distance-.35)}
+  const free=blocked(wPos,wPos.clone().addScaledVector(d,L+.4));if(free!==Infinity)L=Math.max(0,Math.min(L,free-.4));
   clampWalk(wPos.addScaledVector(d,L));
 }
 let drag=null;
-renderer.domElement.addEventListener('pointerdown',e=>{if(!walk)return;drag={x:e.clientX,y:e.clientY};renderer.domElement.setPointerCapture(e.pointerId);hintEl.style.opacity=0});
+renderer.domElement.addEventListener('pointerdown',e=>{if(!walk)return;drag={x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,t:performance.now()};renderer.domElement.setPointerCapture(e.pointerId)});
 renderer.domElement.addEventListener('pointermove',e=>{if(!walk||!drag)return;
-  const k=1.9/innerHeight;   // a full-screen drag turns about 110 degrees
-  yawT+=(e.clientX-drag.x)*k;pitchT=Math.max(-.75,Math.min(.75,pitchT+(e.clientY-drag.y)*k));drag={x:e.clientX,y:e.clientY}});
-addEventListener('pointerup',()=>{drag=null});
-renderer.domElement.addEventListener('wheel',e=>{if(!walk)return;e.preventDefault();hintEl.style.opacity=0;
-  step(fwd(),Math.max(-.9,Math.min(.9,-e.deltaY*.004)))},{passive:false});
-addEventListener('keydown',e=>{if(!walk)return;const k={ArrowUp:'f',KeyW:'f',ArrowDown:'b',KeyS:'b',ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r'}[e.code];if(k){keys[k]=1;e.preventDefault();hintEl.style.opacity=0}});
-addEventListener('keyup',e=>{const k={ArrowUp:'f',KeyW:'f',ArrowDown:'b',KeyS:'b',ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r'}[e.code];if(k)keys[k]=0});
-renderer.domElement.addEventListener('dblclick',e=>{if(!walk)return;e.stopImmediatePropagation();
+  const k=1.05/innerHeight;   // a full-screen drag turns about 60 degrees
+  yawT+=(e.clientX-drag.x)*k;pitchT=Math.max(-.6,Math.min(.6,pitchT+(e.clientY-drag.y)*k));drag.x=e.clientX;drag.y=e.clientY;
+  if(Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)>6){path=null;hintEl.style.opacity=0}});
+// a click (not a drag) on the floor walks there; on a wall or furniture, to the room behind it
+renderer.domElement.addEventListener('pointerup',e=>{if(!walk||!drag)return;const c=drag;drag=null;
+  if(Math.hypot(e.clientX-c.x0,e.clientY-c.y0)>6||performance.now()-c.t>450)return;
   const v=new THREE.Vector2(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(v,camera);
-  const hit=ray.intersectObjects(scene.children,true).find(h=>h.object.visible&&!(h.object.material&&h.object.material.transparent));
-  if(!hit)return;const p=hit.point.clone();p.y=EYE;const dir=p.clone().sub(camera.position);dir.y=0;const L=dir.length();
+  const hit=ray.intersectObjects(scene.children,true).find(h=>solid(h)&&!ROOMS.some(r=>r.ring===h.object));if(!hit)return;
   const n=hit.face?hit.face.normal.clone().transformDirection(hit.object.matrixWorld):null,floor=n&&n.y>.7&&hit.point.y<.4;
-  if(L>.2)clampWalk(wPos.copy(camera.position).addScaledVector(dir.normalize(),floor?L:Math.max(0,L-1.5)));
-},true);
+  const p=clampWalk(hit.point.clone());
+  if(floor){const dir=p.clone().sub(wPos);dir.y=0;const L=dir.length();if(L>.15)goTo(L>.5?p.addScaledVector(dir.normalize(),-.3):p)}
+  else{const r=nearestRoom(p,false);if(r&&r.v.distanceTo(wPos)>1)goRoom(r.id)}
+});
+addEventListener('pointerup',()=>{drag=null});
+renderer.domElement.addEventListener('wheel',e=>{if(!walk)return;e.preventDefault();hintEl.style.opacity=0;path=null;
+  step(fwd(),Math.max(-.3,Math.min(.3,-e.deltaY*.0015)))},{passive:false});
+const KEYMAP={ArrowUp:'f',KeyW:'f',ArrowDown:'b',KeyS:'b',ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r'};
+addEventListener('keydown',e=>{if(!walk)return;const k=KEYMAP[e.code];if(k){keys[k]=1;path=null;e.preventDefault();hintEl.style.opacity=0}});
+addEventListener('keyup',e=>{const k=KEYMAP[e.code];if(k)keys[k]=0});
+renderer.domElement.addEventListener('dblclick',e=>{if(walk)e.stopImmediatePropagation()},true);
+const angDiff=(a,b)=>{let d=(b-a)%(2*Math.PI);if(d>Math.PI)d-=2*Math.PI;if(d<-Math.PI)d+=2*Math.PI;return d};
 function walkTick(dt){
-  if(keys.l)yawT+=dt*1.3;if(keys.r)yawT-=dt*1.3;
-  if(keys.f||keys.b)step(fwd(),(keys.f?1:-1)*dt*1.6);
-  const a=1-Math.exp(-dt*14);           // quick ease, settles in ~0.2 s
+  if(keys.l)yawT+=dt*.9;if(keys.r)yawT-=dt*.9;
+  if(keys.f||keys.b)step(fwd(),(keys.f?1:-1)*dt*1.1);
+  if(path){   // glide along the route at a calm walking pace, easing in and out
+    let left=0,prev=wPos;for(const q of path){left+=prev.distanceTo(q);prev=q}
+    const sp=Math.min(1.4,.45+left*.9),tgt=path[0],d=tgt.clone().sub(wPos);d.y=0;const L=d.length(),mv=sp*dt;
+    if(L>.05){yawT=yaw+angDiff(yaw,Math.atan2(-d.x,-d.z));pitchT*=.9}
+    if(L<=mv){wPos.copy(tgt);path.shift();if(!path.length)path=null}else wPos.addScaledVector(d.normalize(),mv);
+  }
+  const a=1-Math.exp(-dt*(path?3.5:9));   // gentle turn while gliding, quicker when looking around
   yaw+=(yawT-yaw)*a;pitch+=(pitchT-pitch)*a;
-  camera.position.lerp(wPos,1-Math.exp(-dt*7));
+  camera.position.lerp(wPos,1-Math.exp(-dt*8));
   camera.rotation.set(pitch,yaw,0);
+  updateLabels();
 }
 // let the deck switch day/night or views
 addEventListener('message',e=>{const d=e.data||{};if(d.night!==undefined)setNight(!!d.night);if(d.view&&VIEWS[d.view])setView(d.view)});
