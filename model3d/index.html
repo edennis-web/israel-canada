@@ -22,9 +22,6 @@ canvas{display:block;touch-action:none}
 #rooms.show{display:flex}
 #rooms .seg{flex-wrap:wrap;justify-content:center;max-width:860px}
 #rooms button{font-size:13px;padding:7px 11px}
-.rlab{position:fixed;left:0;top:0;transform:translate(-50%,-50%);display:none;align-items:center;gap:6px;color:#0e3b36;background:rgba(95,240,217,.92);font:600 13px/1 system-ui,sans-serif;padding:7px 11px;border-radius:999px;cursor:pointer;white-space:nowrap;box-shadow:0 6px 18px -6px rgba(0,0,0,.4);transition:background .2s}
-.rlab:before{content:"";width:7px;height:7px;border-radius:50%;background:#0e3b36}
-.rlab:hover{background:#fff}
 #fade{position:fixed;inset:0;background:#0b0d10;opacity:0;pointer-events:none;transition:opacity .22s}
 </style>
 <script type="importmap">
@@ -36,11 +33,10 @@ canvas{display:block;touch-action:none}
 <div id="hint">גררו לסיבוב · גלגלת או צביטה לזום · לחיצה כפולה כדי להתקרב לנקודה</div>
 <div id="tag">הדירה שלכם · קומה 9</div>
 <div id="rooms"><div class="seg" id="roomBar"></div></div>
-<div id="rlabs"></div>
 <div id="fade"></div>
 <div id="ui">
   <div class="seg" id="views">
-    <button data-v="hood">השכונה</button><button data-v="play">גן שעשועים</button><button data-v="bldg">הבניין</button><button data-v="apt" class="on">הדירה</button><button data-v="in">בפנים</button>
+    <button data-v="hood" class="on">השכונה</button><button data-v="play">גן שעשועים</button><button data-v="bldg">הבניין</button><button data-v="apt">הדירה</button><button data-v="in">בפנים</button>
   </div>
   <div class="seg" id="dn"><button data-dn="day" class="on">יום</button><button data-dn="night">לילה</button></div>
 </div>
@@ -474,25 +470,9 @@ function goTo(target){const d=target.clone().sub(wPos);d.y=0;
   if(d.length()<4&&blocked(wPos,target)===Infinity)path=[target.clone()];else jumpTo(target)}
 function goRoom(id){const r=ROOMS.find(r=>r.id===id);if(r.yaw===undefined)r.yaw=bestYaw(r.v);jumpTo(r.v,r.yaw)}
 // room bar + floor markers with labels
-const roomBar=document.getElementById('roomBar'),rlabs=document.getElementById('rlabs'),roomsEl=document.getElementById('rooms');
-const ringGeo=new THREE.RingGeometry(.2,.28,40).rotateX(-Math.PI/2),ringMat=new THREE.MeshBasicMaterial({color:0x5ff0d9,transparent:true,opacity:.85,depthWrite:false});
-ROOMS.forEach(r=>{
-  const b=document.createElement('button');b.textContent=r.label;b.onclick=()=>goRoom(r.id);roomBar.appendChild(b);r.btn=b;
-  const l=document.createElement('div');l.className='rlab';l.textContent=r.label;l.onclick=()=>goRoom(r.id);rlabs.appendChild(l);r.lab=l;
-  r.ring=new THREE.Mesh(ringGeo,ringMat);r.ring.position.copy(V2(r.p,.03));r.ring.visible=false;r.ring.renderOrder=2;scene.add(r.ring);r.vis=false});
-let labFrame=0;const tmpV=new THREE.Vector3();
-function updateLabels(){
-  const here=nearestRoom(wPos,false),check=(labFrame++%8)===0;
-  ROOMS.forEach(r=>{r.btn.classList.toggle('on',r===here&&r.v.distanceTo(wPos)<1.3);
-    const fl=V2(r.p,.05),d=fl.distanceTo(camera.position);
-    if(check){const hp=V2(r.p,1.0),dh=hp.distanceTo(camera.position);   // occlusion tested at hip height so sofas and tables don't hide it
-      r.vis=d>1.1&&d<9&&(()=>{ray.set(camera.position,hp.clone().sub(camera.position).normalize());ray.far=dh;
-      const h=ray.intersectObject(aptRoot||scene,true).find(solid);return !h||h.distance>dh-.3})()}
-    tmpV.copy(fl).project(camera);const on=r.vis&&tmpV.z<1&&Math.abs(tmpV.x)<1.05&&Math.abs(tmpV.y)<1.05;
-    r.ring.visible=on;r.lab.style.display=on?'flex':'none';
-    if(on){r.lab.style.transform=`translate(${(tmpV.x*.5+.5)*innerWidth}px,${(-tmpV.y*.5+.5)*innerHeight}px) translate(-50%,-150%)`}});
-  ray.far=Infinity;
-}
+const roomBar=document.getElementById('roomBar'),roomsEl=document.getElementById('rooms');
+ROOMS.forEach(r=>{const b=document.createElement('button');b.textContent=r.label;b.onclick=()=>goRoom(r.id);roomBar.appendChild(b);r.btn=b});
+function updateLabels(){const here=nearestRoom(wPos,false);ROOMS.forEach(r=>r.btn.classList.toggle('on',r===here&&r.v.distanceTo(wPos)<1.3))}
 function enterWalk(){
   if(walk)return;walk=true;fly=null;controls.enabled=false;path=null;
   const d=new THREE.Vector3();camera.getWorldDirection(d);
@@ -504,7 +484,7 @@ function enterWalk(){
 function exitWalk(){
   if(!walk)return;walk=false;path=null;controls.enabled=true;camera.fov=42;camera.updateProjectionMatrix();
   const d=new THREE.Vector3();camera.getWorldDirection(d);controls.target.copy(camera.position).addScaledVector(d,2.5);
-  hintEl.textContent=HINT_ORBIT;roomsEl.classList.remove('show');ROOMS.forEach(r=>{r.ring.visible=false;r.lab.style.display='none'});
+  hintEl.textContent=HINT_ORBIT;roomsEl.classList.remove('show');
 }
 const fwd=()=>new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
 // small step, stopping ~40 cm before walls and wardrobes
@@ -523,7 +503,7 @@ renderer.domElement.addEventListener('pointermove',e=>{if(!walk||!drag)return;
 renderer.domElement.addEventListener('pointerup',e=>{if(!walk||!drag)return;const c=drag;drag=null;
   if(Math.hypot(e.clientX-c.x0,e.clientY-c.y0)>6||performance.now()-c.t>450)return;
   const v=new THREE.Vector2(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(v,camera);
-  const hit=ray.intersectObjects(scene.children,true).find(h=>solid(h)&&!ROOMS.some(r=>r.ring===h.object));if(!hit)return;
+  const hit=ray.intersectObjects(scene.children,true).find(solid);if(!hit)return;
   const n=hit.face?hit.face.normal.clone().transformDirection(hit.object.matrixWorld):null,floor=n&&n.y>.7&&hit.point.y<.4;
   const p=clampWalk(hit.point.clone());
   if(floor){const dir=p.clone().sub(wPos);dir.y=0;const L=dir.length();if(L>.15)goTo(L>.5?p.addScaledVector(dir.normalize(),-.3):p)}
@@ -556,7 +536,7 @@ function walkTick(dt){
 addEventListener('message',e=>{const d=e.data||{};if(d.night!==undefined)setNight(!!d.night);if(d.view&&VIEWS[d.view])setView(d.view)});
 
 camera.position.copy(P(-60,70,40));controls.target.copy(P(0,0,0));
-setView('apt');
+setView('hood');
 
 // ------------------------------------------------------------------ loop
 const clock=new THREE.Clock(),o3=new THREE.Object3D(),mA=new THREE.Matrix4(),mB=new THREE.Matrix4(),mC=new THREE.Matrix4();
