@@ -1,6 +1,6 @@
 # Exports the apartment + our building shell to a compact GLB for the web viewer.
 # Blender -b israel_canada_flythrough_v001.blend --python export_glb.py -- OUT.glb
-import bpy, sys
+import bpy, os, sys
 
 OUT = sys.argv[sys.argv.index('--') + 1]
 D = bpy.data
@@ -190,7 +190,7 @@ for im in D.images:
             print('scale fail', im.name, e)
 
 kw = dict(filepath=OUT, use_selection=True, export_apply=True, export_format='GLB',
-          export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=6,
+          export_draco_mesh_compression_enable=not os.environ.get('IC_NODRACO'),  # IC_NODRACO=1: plain GLB for hosts that can't fetch the decoder export_draco_mesh_compression_level=6,
           export_image_format='JPEG', export_jpeg_quality=72,
           export_lights=False, export_cameras=False, export_animations=False, export_yup=True)
 props = bpy.ops.export_scene.gltf.get_rna_type().properties.keys()
