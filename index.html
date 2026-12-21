@@ -107,7 +107,7 @@ window.CLIENT = {
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--fg);font-family:"Moveo Hebrew","Moveo Latin",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 body{direction:rtl}
-#scroller{height:1920vh}
+#scroller{height:1690vh}
 img{display:block}
 button{font:inherit;color:inherit;cursor:pointer}
 
@@ -625,27 +625,7 @@ ol.list small{display:block;font-size:14px;font-weight:300;color:rgba(var(--fg-r
     <h2>מכניסים את החומרים הרלוונטיים,<br><em>מקבלים את כל מה<br>שהפרויקט צריך.</em></h2>
   </section>
 
-  <section class="panel center price" data-w="11.3,11.7,12.6,13.0" style="top:50%">
-    <div class="eyebrow">הצעת מחיר</div>
-    <h2>מה מקבלים, <em>ובכמה</em></h2>
-    <div class="priceGrid">
-      <div class="pIncl">
-        <h3>מה כלול</h3>
-        <ol>
-          <li><span>01</span><div><b>תוכנית מכירה</b><small>תוכניות צבועות ומוטמעות בגריד הפרויקט</small></div></li>
-          <li><span>02</span><div><b>מודל תלת ממד</b><small>הדירה בבלנדר, במידות התוכנית</small></div></li>
-          <li><span>03</span><div><b>הדמיות פנים</b><small>תמונות סטטיות לפי המודבורד</small></div></li>
-          <li class="no"><span>—</span><div><b>סיור וירטואלי</b><small>לא כלול בעלות זו</small></div></li>
-        </ol>
-      </div>
-      <div class="pCost">
-        <small id="priceLabel"></small>
-        <div class="num" id="priceNum"></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="panel center" data-w="13.0,13.4,99,100" style="top:50%">
+  <section class="panel center" data-w="11.3,11.7,99,100" style="top:50%">
     <h1 class="qTitle">שאלות?</h1>
     <button class="cta ghost" onclick="go(0)">לצפייה מההתחלה ↺</button>
   </section>
@@ -684,8 +664,6 @@ $('#planTitle').textContent=C.plan.title;$('#planArea').textContent=C.plan.area;
 $('#cardSw').innerHTML=swatchHTML(C.moodSwatches);
 $('#rPal').innerHTML=swatchHTML(C.renderPalette);
 $('#tourLink').href=C.tourUrl;
-$('#priceLabel').textContent=C.priceLabel;
-$('#priceNum').innerHTML=`${C.price}<span>${C.currency}</span>`;
 
 /* ---------- skyline: the Moveo chisel marker (nib held at -38°, broad across, thin along, ends cut straight).
    Each building is one calm stroke: up, across, down. Few buildings, very light. ---------- */
@@ -822,7 +800,7 @@ viewer.addEventListener('click',e=>{if(e.target===viewer||e.target===vBody)close
 document.addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(b&&!viewer.contains(b)){e.preventDefault();openViewer(b.dataset.open)}});
 
 /* ---------- steps nav (quiet ticks) ---------- */
-const stops=[['פתיחה',0],['החומרים',1.7],['עיבוד',3.3],['תוכנית צבועה',4.62],['חוברת תוכנית מכירה',5.6],['מודל תלת ממד',6.8],['הדמיות פנים',8.0],['סיור וירטואלי',9.1],['התמונה המלאה',10.4],['הצעת מחיר',12.15],['שאלות',14.2]];
+const stops=[['פתיחה',0],['החומרים',1.7],['עיבוד',3.3],['תוכנית צבועה',4.62],['חוברת תוכנית מכירה',5.6],['מודל תלת ממד',6.8],['הדמיות פנים',8.0],['סיור וירטואלי',9.1],['התמונה המלאה',10.4],['שאלות',12.2]];
 const nav=$('#steps'),navLabel=$('#navLabel');let hoverLabel=null;
 stops.forEach(([l,t])=>{const b=document.createElement('button');b.setAttribute('aria-label',l);b.onclick=()=>{go(t);b.blur()};
   b.onmouseenter=()=>{hoverLabel=l};b.onmouseleave=()=>{hoverLabel=null};nav.insertBefore(b,navLabel)});
@@ -945,7 +923,7 @@ function frame(now){
 
   skyB.style.transform=`translateX(${-p*1}vw)`;
   skyF.style.transform=`translateX(${-p*2.2}vw)`;
-  bar.style.width=(clamp(p/15)*100)+'%';
+  bar.style.width=(clamp(p/13)*100)+'%';
 
   // output deck: position/scale from K, gentle mouse tilt only on the opening screen
   let [,,sc,cx,cy]=cubeAt(p);
