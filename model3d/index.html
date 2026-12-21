@@ -160,11 +160,22 @@ const facadeMats=[0xffffff,0xf1e6d2,0xe6e8ea,0xf6efe2].map(c=>new THREE.MeshStan
 const SHIRTS=[0xe8e6e1,0x23396a,0xa8312a,0x2f6b3d,0xe1a233,0x1d1d1f,0x8b7aa8,0xe07a8a,0x3fa3b8,0xf0d34a];
 const PANTS=[0x1b2236,0x4a4038,0x9b8f78,0x121212,0x30455e];
 const SKIN=[0xe2b48f,0xc58c63,0x8d5a3b,0xf0c7a4];
+const HAIR=[0x1a1410,0x3b2618,0x6b4a2b,0xb08850,0x2a2a2a,0x8a8580];
+// human-shaped parts: tapered torso with shoulders, neck + oval head, hair cap, arms with hands, legs with shoes
+const HG={
+  torso:new THREE.LatheGeometry([[0,.86],[.15,.87],[.155,.95],[.14,1.08],[.155,1.22],[.185,1.36],[.19,1.42],[.15,1.47],[.07,1.5],[0,1.5]].map(([r,y])=>new THREE.Vector2(r,y)),16).scale(1,1,.62),
+  head:mergeGeometries([new THREE.CylinderGeometry(.045,.05,.1,10).translate(0,1.53,0),new THREE.SphereGeometry(.1,16,12).scale(.88,1.12,.98).translate(0,1.645,.008)]),
+  hair:new THREE.SphereGeometry(.106,16,10,0,Math.PI*2,0,1.75).scale(.9,1.1,1).translate(0,1.66,-.006),
+  arm:mergeGeometries([new THREE.CylinderGeometry(.05,.038,.58,10).translate(0,-.29,0),new THREE.SphereGeometry(.042,8,6).scale(.8,1.2,.9).translate(0,-.62,0)]),
+  leg:mergeGeometries([new THREE.CylinderGeometry(.075,.05,.8,10).translate(0,-.42,0),new THREE.SphereGeometry(.06,10,6).scale(1,.65,2).translate(0,-.84,.06)]),
+};
+const SHOULDER=[.2,1.42],HIP=[.08,.88];
 function person(shirt,s=1,kid=false){const g=new THREE.Group();
   const mk=(geo,col,mat)=>{const m=new THREE.Mesh(geo,(mat||M.cloth).clone());m.material.color.set(col);m.castShadow=true;g.add(m);return m};
-  mk(new THREE.BoxGeometry(.4,.6,.22).translate(0,1.15,0),shirt);
-  mk(new THREE.BoxGeometry(.3,.85,.18).translate(0,.42,0),pick(PANTS));
-  mk(new THREE.SphereGeometry(.12,10,8).translate(0,1.6,0),pick(SKIN),M.skin);
+  const pc=pick(PANTS);mk(HG.torso,shirt);mk(HG.head,pick(SKIN),M.skin);mk(HG.hair,pick(HAIR));
+  for(const sx of[-1,1]){const l=mk(HG.leg,pc);l.position.set(sx*HIP[0],HIP[1],0);l.rotation.x=kid?0:-1.45;l.rotation.z=0;
+    const a=mk(HG.arm,shirt);a.position.set(sx*SHOULDER[0],SHOULDER[1],0);a.rotation.z=sx*.08;a.rotation.x=kid?0:-.5}
+  if(!kid)g.children.forEach(m=>m.position.y-=.4);   // adults sit on the benches
   g.scale.setScalar(s);return g}
 
 // ------------------------------------------------------------------ batching helper (coords in Blender space)
@@ -313,13 +324,13 @@ for(let k=0;k<10;k++){const a=R(0,6.28);addWalker(PG.x+R(-8,8),PG.y+R(-5,5),PG.x
 for(let k=0;k<30;k++){const a=R(0,6.28),x=R(-40,40),y=R(80,170);addWalker(x,y,x+Math.cos(a)*30,y+Math.sin(a)*30,{dog:rnd()<.35,jog:rnd()<.2})}  // park
 const NW=WALK.length;
 const instM=(geo,mat,n)=>{const m=new THREE.InstancedMesh(geo,mat,n);m.castShadow=true;m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.frustumCulled=false;world.add(m);return m};
-const wTorso=instM(new THREE.BoxGeometry(.42,.62,.24),M.cloth,NW),wHead=instM(new THREE.SphereGeometry(.12,10,8),M.skin,NW),wLegL=instM(new THREE.BoxGeometry(.13,.85,.16),M.cloth,NW),wLegR=instM(new THREE.BoxGeometry(.13,.85,.16),M.cloth,NW);
+const wTorso=instM(HG.torso,M.cloth,NW),wHead=instM(HG.head,M.skin,NW),wHair=instM(HG.hair,M.cloth,NW),wLegL=instM(HG.leg,M.cloth,NW),wLegR=instM(HG.leg,M.cloth,NW),wArmL=instM(HG.arm,M.cloth,NW),wArmR=instM(HG.arm,M.cloth,NW);
 const nDogs=WALK.filter(w=>w.dog).length,nBikes=WALK.filter(w=>w.bike).length;
 const dBody=instM(new THREE.BoxGeometry(.24,.24,.62),M.cloth,nDogs),dHead=instM(new THREE.BoxGeometry(.2,.2,.26),M.cloth,nDogs),dLegs=instM(mergeGeometries([[-.08,.22],[.08,.22],[-.08,-.22],[.08,-.22]].map(([x,z])=>new THREE.BoxGeometry(.06,.3,.06).translate(x,-.15,z))),M.cloth,nDogs);
 const bikeGeo=mergeGeometries([new THREE.TorusGeometry(.33,.035,6,16).rotateY(Math.PI/2).translate(0,.33,.55),new THREE.TorusGeometry(.33,.035,6,16).rotateY(Math.PI/2).translate(0,.33,-.55),new THREE.BoxGeometry(.05,.05,1.1).translate(0,.6,0),new THREE.BoxGeometry(.05,.5,.05).translate(0,.75,-.25)]);
 const bikes=instM(bikeGeo,M.metal,Math.max(1,nBikes));
 {let di=0;WALK.forEach((w,i)=>{
-  wTorso.setColorAt(i,new THREE.Color(pick(SHIRTS)));wHead.setColorAt(i,new THREE.Color(pick(SKIN)));const pc=new THREE.Color(pick(PANTS));wLegL.setColorAt(i,pc);wLegR.setColorAt(i,pc);
+  const sh=new THREE.Color(pick(SHIRTS));wTorso.setColorAt(i,sh);wArmL.setColorAt(i,sh);wArmR.setColorAt(i,sh);wHead.setColorAt(i,new THREE.Color(pick(SKIN)));wHair.setColorAt(i,new THREE.Color(pick(HAIR)));const pc=new THREE.Color(pick(PANTS));wLegL.setColorAt(i,pc);wLegR.setColorAt(i,pc);
   if(w.dog){const c=new THREE.Color(pick([0x6b4a2b,0x1c1c1c,0xd9c7a8,0xb77a3c,0xf2f2f0]));dBody.setColorAt(di,c);dHead.setColorAt(di,c);dLegs.setColorAt(di,c);w.di=di++}})}
 let bi=0;WALK.forEach(w=>{if(w.bike)w.bi=bi++});
 
@@ -571,16 +582,22 @@ function tick(){
     const ph=(t+w.t0)*(w.jog?11:7)*(w.bike?.7:1),sw=Math.sin(ph)*(w.jog?.7:.45),sc=w.scale;
     const lift0=w.bike?.45:0,bob=w.bike?0:Math.abs(Math.cos(ph))*.04*sc;
     pos.y+=bob+lift0*sc;
-    setInst(wTorso,i,pos,yaw,sc,mA.makeTranslation(0,1.16,0));
-    setInst(wHead,i,pos,yaw,sc,mA.makeTranslation(0,1.6,0));
-    setInst(wLegL,i,pos,yaw,sc,mA.makeTranslation(-.08,.85,0).multiply(mB.makeRotationX(sw)).multiply(mC.makeTranslation(0,-.425,0)));
-    setInst(wLegR,i,pos,yaw,sc,mA.makeTranslation(.08,.85,0).multiply(mB.makeRotationX(-sw)).multiply(mC.makeTranslation(0,-.425,0)));
+    const lean=w.jog?.12:w.bike?.35:.02,lg=w.bike?.9:1;
+    setInst(wTorso,i,pos,yaw,sc,mA.makeTranslation(0,.88,0).multiply(mB.makeRotationX(lean)).multiply(mC.makeTranslation(0,-.88,0)));
+    setInst(wHead,i,pos,yaw,sc,mA.makeTranslation(0,.88,0).multiply(mB.makeRotationX(lean)).multiply(mC.makeTranslation(0,-.88,0)));
+    setInst(wHair,i,pos,yaw,sc,mA.makeTranslation(0,.88,0).multiply(mB.makeRotationX(lean)).multiply(mC.makeTranslation(0,-.88,0)));
+    const legA=w.bike?-1.1+sw*.5:sw,armA=w.bike?-.9:-sw*(w.jog?.9:.8),armB=w.jog?-.9:0;
+    setInst(wLegL,i,pos,yaw,sc,mA.makeTranslation(-HIP[0],HIP[1],0).multiply(mB.makeRotationX(legA*lg)));
+    setInst(wLegR,i,pos,yaw,sc,mA.makeTranslation(HIP[0],HIP[1],0).multiply(mB.makeRotationX((w.bike?-1.1-sw*.5:-sw)*lg)));
+    const sy=SHOULDER[1]-(1-Math.cos(lean))*.5,sz=Math.sin(lean)*.54;
+    setInst(wArmL,i,pos,yaw,sc,mA.makeTranslation(-SHOULDER[0],sy,sz).multiply(mB.makeRotationX(armA+armB*.3)).multiply(mC.makeRotationZ(-.06)));
+    setInst(wArmR,i,pos,yaw,sc,mA.makeTranslation(SHOULDER[0],sy,sz).multiply(mB.makeRotationX(w.bike?-.9:-armA+armB*.3)).multiply(mC.makeRotationZ(.06)));
     if(w.bike){const bp=pos.clone();bp.y-=lift0*sc+bob;setInst(bikes,w.bi,bp,yaw,1)}
     if(w.dog){const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw)),fw=new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw));
       const dp=pos.clone().add(right.multiplyScalar(.9)).add(fw.multiplyScalar(.5+Math.sin(t*1.3+i)*.3));dp.y=G+.15+.42+Math.abs(Math.sin(ph*1.4))*.05;
       setInst(dBody,w.di,dp,yaw,1);setInst(dHead,w.di,dp,yaw,1,mA.makeTranslation(0,.14,.38));setInst(dLegs,w.di,dp,yaw,1,mA.makeRotationX(Math.sin(ph*1.4)*.2))}
   });
-  [wTorso,wHead,wLegL,wLegR,dBody,dHead,dLegs,bikes].forEach(m=>m.instanceMatrix.needsUpdate=true);
+  [wTorso,wHead,wHair,wLegL,wLegR,wArmL,wArmR,dBody,dHead,dLegs,bikes].forEach(m=>m.instanceMatrix.needsUpdate=true);
   // cats wander inside the garden
   cats.forEach((c,i)=>{c.a+=c.turn*dt;if(rnd()<.004)c.turn=R(-.6,.6);const st=Math.sin(t*.3+i)>.3?0:c.sp;c.x+=Math.cos(c.a)*st*dt;c.y+=Math.sin(c.a)*st*dt;
     if(c.x<-47||c.x>57||c.y<-45||c.y>47)c.a+=Math.PI;if(c.x>BX0-1&&c.x<BX1+1&&c.y>BY0-1&&c.y<BY1+1)c.a+=Math.PI*dt*4;
