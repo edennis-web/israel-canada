@@ -170,12 +170,26 @@ const HG={
   leg:mergeGeometries([new THREE.CylinderGeometry(.075,.05,.8,10).translate(0,-.42,0),new THREE.SphereGeometry(.06,10,6).scale(1,.65,2).translate(0,-.84,.06)]),
 };
 const SHOULDER=[.2,1.42],HIP=[.08,.88];
-function person(shirt,s=1,kid=false){const g=new THREE.Group();
-  const mk=(geo,col,mat)=>{const m=new THREE.Mesh(geo,(mat||M.cloth).clone());m.material.color.set(col);m.castShadow=true;g.add(m);return m};
-  const pc=pick(PANTS);mk(HG.torso,shirt);mk(HG.head,pick(SKIN),M.skin);mk(HG.hair,pick(HAIR));
-  for(const sx of[-1,1]){const l=mk(HG.leg,pc);l.position.set(sx*HIP[0],HIP[1],0);l.rotation.x=kid?0:-1.45;l.rotation.z=0;
-    const a=mk(HG.arm,shirt);a.position.set(sx*SHOULDER[0],SHOULDER[1],0);a.rotation.z=sx*.08;a.rotation.x=kid?0:-.5}
-  if(!kid)g.children.forEach(m=>m.position.y-=.4);   // adults sit on the benches
+HG.thigh=new THREE.CylinderGeometry(.078,.064,.46,10).translate(0,-.23,0);
+HG.shin=mergeGeometries([new THREE.CylinderGeometry(.06,.048,.42,10).translate(0,-.21,0),new THREE.SphereGeometry(.06,10,6).scale(1,.65,2).translate(0,-.44,.06)]);
+// pose: 'stand' | 'sit' (on a seat, knees bent) | 'floor' (sitting on the ground, legs forward) | 'swing' (seated, hands up on the ropes)
+// for seated poses the group origin is the seat surface
+function person(shirt,s=1,pose='stand'){const g=new THREE.Group();
+  const mk=(geo,col,mat,par=g)=>{const m=new THREE.Mesh(geo,(mat||M.cloth).clone());m.material.color.set(col);m.castShadow=true;par.add(m);return m};
+  const pc=pick(PANTS),body=new THREE.Group();g.add(body);
+  mk(HG.torso,shirt,null,body);mk(HG.head,pick(SKIN),M.skin,body);mk(HG.hair,pick(HAIR),null,body);
+  const seated=pose!=='stand';
+  for(const sx of[-1,1]){
+    if(!seated){const l=mk(HG.leg,pc,null,body);l.position.set(sx*HIP[0],HIP[1],0)}
+    else{const th=mk(HG.thigh,pc,null,body);th.position.set(sx*HIP[0],HIP[1],0);th.rotation.x=-Math.PI/2;
+      const sh=mk(HG.shin,pc,null,body);
+      if(pose==='floor'){sh.position.set(sx*HIP[0],HIP[1]-.02,.44);sh.rotation.x=-Math.PI/2+.15}
+      else{sh.position.set(sx*HIP[0],HIP[1],.44);sh.rotation.x=sx*.08}}
+    const a=mk(HG.arm,shirt,null,body);a.position.set(sx*SHOULDER[0],SHOULDER[1],0);
+    if(pose==='swing'){a.rotation.z=sx*(Math.PI-.3)}
+    else if(seated){a.rotation.x=-.55;a.rotation.z=sx*.12}
+    else{a.rotation.z=sx*.07}}
+  if(seated)body.position.y=-HIP[1]+.02;
   g.scale.setScalar(s);return g}
 
 // ------------------------------------------------------------------ batching helper (coords in Blender space)
@@ -291,23 +305,26 @@ const PG={x:-28,y:24};
   [[cx-8.5,0],[cx-5.5,1.3]].forEach(([x,ph])=>{const piv=new THREE.Group();piv.position.copy(P(x,cy-4.5,G+2.55));world.add(piv);
     for(const dz of[-.25,.25]){const r=new THREE.Mesh(new THREE.CylinderGeometry(.015,.015,2,4),M.metal);r.position.set(0,-1,dz);piv.add(r)}
     const seat=new THREE.Mesh(new THREE.BoxGeometry(.25,.05,.6),M.dark);seat.position.y=-2;piv.add(seat);
-    const kid=person(pick(SHIRTS),.62,true);kid.position.set(0,-2,0);kid.rotation.y=Math.PI/2;piv.add(kid);
-    anim.push(t=>{piv.rotation.z=Math.sin(t*2.1+ph)*.55})});
+    const kid=person(pick(SHIRTS),.6,'swing');kid.position.set(0,-1.97,0);kid.rotation.y=Math.PI/2;piv.add(kid);
+    anim.push(t=>{piv.rotation.z=Math.sin(t*2.1+ph)*.42})});
+  {const mom=person(pick(SHIRTS),.98);mom.position.copy(P(cx-8.5-1.5,cy-4.5,G+.06));mom.rotation.y=Math.PI/2;mom.children[0].children.filter(m=>m.geometry===HG.arm).forEach(a=>{a.rotation.x=-1.2});world.add(mom)}
   // seesaw
   const ss=new THREE.Group();ss.position.copy(P(cx+6,cy-3.5,G+.5));world.add(ss);
   const base=new THREE.Mesh(new THREE.BoxGeometry(.3,.5,.3),M.yellow);base.position.copy(P(cx+6,cy-3.5,G+.25));world.add(base);
   const board=new THREE.Mesh(new THREE.BoxGeometry(4,.08,.35),M.red);ss.add(board);
-  for(const s of[-1,1]){const k=person(pick(SHIRTS),.6,true);k.position.set(s*1.8,.05,0);k.rotation.y=-s*Math.PI/2;ss.add(k)}
+  for(const s of[-1,1]){const k=person(pick(SHIRTS),.58,'sit');k.position.set(s*1.75,.04,0);k.rotation.y=-s*Math.PI/2;ss.add(k)}
   anim.push(t=>{ss.rotation.z=Math.sin(t*1.6)*.25});
   // carousel
   const car=new THREE.Group();car.position.copy(P(cx-7,cy+3.5,G+.1));world.add(car);
   const disc=new THREE.Mesh(new THREE.CylinderGeometry(1.4,1.4,.15,24),M.yellow);car.add(disc);
   for(let i=0;i<4;i++){const bar=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,1,6),M.red);const a=i*Math.PI/2;bar.position.set(Math.cos(a)*.9,.55,Math.sin(a)*.9);car.add(bar)}
-  const k1=person(pick(SHIRTS),.6,true);k1.position.set(1,.08,0);car.add(k1);
-  anim.push((t,dt)=>{car.rotation.y+=dt*1.4});
+  const k1=person(pick(SHIRTS),.58,'sit');k1.position.set(.95,.075,0);k1.rotation.y=Math.PI;car.add(k1);
+  anim.push((t,dt)=>{car.rotation.y+=dt*.8});
   // benches with parents
   for(const [x,y] of [[cx-12.5,cy-2],[cx-12.5,cy+3],[cx+12.5,cy]]){const bb=new THREE.Mesh(new THREE.BoxGeometry(.5,.45,1.8),M.wood);bb.position.copy(P(x,y,G+.22));bb.castShadow=true;world.add(bb);
-    const p=person(pick(SHIRTS),.95,false);p.position.copy(P(x,y,G+.0));p.rotation.y=x<cx?-Math.PI/2:Math.PI/2;world.add(p)}
+    const p=person(pick(SHIRTS),.97,'sit');p.position.copy(P(x+(x<cx?-.05:.05),y-.35,G+.45));p.rotation.y=x<cx?Math.PI/2:-Math.PI/2;world.add(p)}
+  for(const [x,y,r] of [[cx+3.6,cy+4,.6],[cx+5.8,cy+5.2,2.6],[cx+6.6,cy+3.4,-1.8]]){const k=person(pick(SHIRTS),.55,'floor');k.position.copy(P(x,y,G+.32));k.rotation.y=r;world.add(k)}
+  for(const [x,y,r] of [[cx+2.6,cy-.3,2.2],[cx+3.4,cy+.5,-1]]){const a=person(pick(SHIRTS),1);a.position.copy(P(x,y,G+.07));a.rotation.y=r;world.add(a)}
 }
 
 // ------------------------------------------------------------------ people / animals helpers
@@ -315,13 +332,15 @@ const PG={x:-28,y:24};
 
 // instanced walkers: torso, legs (L,R), head
 const WALK=[];
-function addWalker(ax,ay,bx,by,{speed=1.3,scale=1,dog=false,bike=false,jog=false}={}){WALK.push({a:P(ax,ay,G+.15),b:P(bx,by,G+.15),speed:speed*(jog?2.2:1)*(bike?3.5:1),scale,dog,bike,jog,t0:R(0,1000)})}
-for(let k=0;k<90;k++){const y=R(-300,300),d=R(60,200)*pick([-1,1]);addWalker(R(-204,-199),y,R(-204,-199),y+d,{jog:rnd()<.15,bike:rnd()<.12,dog:rnd()<.15})}
-for(const x of XL.slice(0,4))for(let k=0;k<22;k++){const s=pick([-1,1]),xx=x+s*(SW+R(.8,2.6)),y=R(-220,220),d=R(40,140)*pick([-1,1]);addWalker(xx,y,xx,y+d,{dog:rnd()<.18,jog:rnd()<.08})}
-for(const y of YL.slice(2,6))for(let k=0;k<18;k++){const s=pick([-1,1]),yy=y+s*(SW+R(.8,2.6)),x=R(-180,300),d=R(40,140)*pick([-1,1]);addWalker(x,yy,x+d,yy,{dog:rnd()<.18,jog:rnd()<.08})}
+function addWalker(ax,ay,bx,by,{speed=R(1.05,1.35),scale=R(.93,1.06),dog=false,bike=false,jog=false,scoot=false,stroller=false}={}){if(scoot||stroller)dog=bike=jog=false;
+  WALK.push({a:P(ax,ay,G+.15),b:P(bx,by,G+.15),speed:speed*(jog?2:1)*(bike?3.5:1)*(scoot?3.4:1)*(stroller?.75:1),scale,dog,bike,jog,scoot,stroller,t0:R(0,1000)})}
+for(let k=0;k<90;k++){const y=R(-300,300),d=R(60,200)*pick([-1,1]);addWalker(R(-204,-199),y,R(-204,-199),y+d,{jog:rnd()<.08,bike:rnd()<.1,scoot:rnd()<.12,stroller:rnd()<.08,dog:rnd()<.2})}
+for(const x of XL.slice(0,4))for(let k=0;k<22;k++){const s=pick([-1,1]),xx=x+s*(SW+R(.8,2.6)),y=R(-220,220),d=R(40,140)*pick([-1,1]);addWalker(xx,y,xx,y+d,{dog:rnd()<.2,jog:rnd()<.04,scoot:rnd()<.1,stroller:rnd()<.07})}
+for(const y of YL.slice(2,6))for(let k=0;k<18;k++){const s=pick([-1,1]),yy=y+s*(SW+R(.8,2.6)),x=R(-180,300),d=R(40,140)*pick([-1,1]);addWalker(x,yy,x+d,yy,{dog:rnd()<.2,jog:rnd()<.04,scoot:rnd()<.1,stroller:rnd()<.07})}
 for(let k=0;k<24;k++){const a=R(0,6.28),x=R(-44,52),y=R(-44,42);if(x>BX0-3&&x<BX1+3&&y>BY0-3&&y<BY1+3)continue;addWalker(x,y,x+Math.cos(a)*R(10,25),y+Math.sin(a)*R(10,25),{speed:.8,dog:rnd()<.25})}
-for(let k=0;k<10;k++){const a=R(0,6.28);addWalker(PG.x+R(-8,8),PG.y+R(-5,5),PG.x+Math.cos(a)*9,PG.y+Math.sin(a)*6,{scale:.62,jog:true,speed:.9})}   // kids running
-for(let k=0;k<30;k++){const a=R(0,6.28),x=R(-40,40),y=R(80,170);addWalker(x,y,x+Math.cos(a)*30,y+Math.sin(a)*30,{dog:rnd()<.35,jog:rnd()<.2})}  // park
+addWalker(PG.x-13.5,PG.y-7,PG.x-13.5,PG.y+8,{stroller:true});addWalker(PG.x+13.5,PG.y+8,PG.x+13.5,PG.y-6,{stroller:true});   // parents with strollers around the playground
+addWalker(PG.x-2,PG.y-1,PG.x+1.5,PG.y-2,{scale:.58,speed:.5});addWalker(PG.x-9,PG.y+1,PG.x-5,PG.y+1.5,{scale:.55,speed:.45});   // a couple of kids wandering
+for(let k=0;k<30;k++){const a=R(0,6.28),x=R(-40,40),y=R(80,170);addWalker(x,y,x+Math.cos(a)*30,y+Math.sin(a)*30,{dog:rnd()<.4,jog:rnd()<.1,stroller:rnd()<.1})}  // park
 const NW=WALK.length;
 const instM=(geo,mat,n)=>{const m=new THREE.InstancedMesh(geo,mat,n);m.castShadow=true;m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.frustumCulled=false;world.add(m);return m};
 const wTorso=instM(HG.torso,M.cloth,NW),wHead=instM(HG.head,M.skin,NW),wHair=instM(HG.hair,M.cloth,NW),wLegL=instM(HG.leg,M.cloth,NW),wLegR=instM(HG.leg,M.cloth,NW),wArmL=instM(HG.arm,M.cloth,NW),wArmR=instM(HG.arm,M.cloth,NW);
@@ -329,6 +348,12 @@ const nDogs=WALK.filter(w=>w.dog).length,nBikes=WALK.filter(w=>w.bike).length;
 const dBody=instM(new THREE.BoxGeometry(.24,.24,.62),M.cloth,nDogs),dHead=instM(new THREE.BoxGeometry(.2,.2,.26),M.cloth,nDogs),dLegs=instM(mergeGeometries([[-.08,.22],[.08,.22],[-.08,-.22],[.08,-.22]].map(([x,z])=>new THREE.BoxGeometry(.06,.3,.06).translate(x,-.15,z))),M.cloth,nDogs);
 const bikeGeo=mergeGeometries([new THREE.TorusGeometry(.33,.035,6,16).rotateY(Math.PI/2).translate(0,.33,.55),new THREE.TorusGeometry(.33,.035,6,16).rotateY(Math.PI/2).translate(0,.33,-.55),new THREE.BoxGeometry(.05,.05,1.1).translate(0,.6,0),new THREE.BoxGeometry(.05,.5,.05).translate(0,.75,-.25)]);
 const bikes=instM(bikeGeo,M.metal,Math.max(1,nBikes));
+const nScoot=WALK.filter(w=>w.scoot).length,nStr=WALK.filter(w=>w.stroller).length;
+const scootGeo=mergeGeometries([new THREE.BoxGeometry(.16,.04,.75).translate(0,.1,0),new THREE.CylinderGeometry(.09,.09,.05,12).rotateZ(Math.PI/2).translate(0,.09,.36),new THREE.CylinderGeometry(.09,.09,.05,12).rotateZ(Math.PI/2).translate(0,.09,-.36),new THREE.CylinderGeometry(.018,.018,1.05,6).rotateX(-.2).translate(0,.6,.45),new THREE.BoxGeometry(.5,.03,.03).translate(0,1.1,.55)]);
+const scooters=instM(scootGeo,M.dark,Math.max(1,nScoot));
+const strGeo=mergeGeometries([new THREE.BoxGeometry(.48,.3,.75).translate(0,.55,.85),new THREE.SphereGeometry(.3,12,8,0,Math.PI*2,0,Math.PI/2).scale(.85,.9,1).translate(0,.7,.6),...[[-.21,.55],[.21,.55],[-.21,1.15],[.21,1.15]].map(([x,z])=>new THREE.CylinderGeometry(.09,.09,.04,12).rotateZ(Math.PI/2).translate(x,.09,z)),new THREE.CylinderGeometry(.015,.015,.75,6).rotateX(.6).translate(0,.85,.35),new THREE.CylinderGeometry(.015,.015,.48,6).rotateZ(Math.PI/2).translate(0,1.03,.24)]);
+const strollers=instM(strGeo,M.cloth,Math.max(1,nStr));
+{let si=0,ri=0;WALK.forEach(w=>{if(w.scoot)w.si=si++;if(w.stroller){w.ri=ri;strollers.setColorAt(ri++,new THREE.Color(pick([0x2b2f36,0x6b7b8c,0xc9c1b4,0x3d5a4a,0x8a6f5a])))}})}
 {let di=0;WALK.forEach((w,i)=>{
   const sh=new THREE.Color(pick(SHIRTS));wTorso.setColorAt(i,sh);wArmL.setColorAt(i,sh);wArmR.setColorAt(i,sh);wHead.setColorAt(i,new THREE.Color(pick(SKIN)));wHair.setColorAt(i,new THREE.Color(pick(HAIR)));const pc=new THREE.Color(pick(PANTS));wLegL.setColorAt(i,pc);wLegR.setColorAt(i,pc);
   if(w.dog){const c=new THREE.Color(pick([0x6b4a2b,0x1c1c1c,0xd9c7a8,0xb77a3c,0xf2f2f0]));dBody.setColorAt(di,c);dHead.setColorAt(di,c);dLegs.setColorAt(di,c);w.di=di++}})}
@@ -579,25 +604,27 @@ function tick(){
   WALK.forEach((w,i)=>{
     const L=w.a.distanceTo(w.b)||1,s=((t+w.t0)*w.speed)%(2*L),back=s>L,u=back?2-s/L:s/L;
     const pos=w.a.clone().lerp(w.b,u),dir=w.b.clone().sub(w.a).multiplyScalar(back?-1:1),yaw=Math.atan2(dir.x,dir.z);
-    const ph=(t+w.t0)*(w.jog?11:7)*(w.bike?.7:1),sw=Math.sin(ph)*(w.jog?.7:.45),sc=w.scale;
-    const lift0=w.bike?.45:0,bob=w.bike?0:Math.abs(Math.cos(ph))*.04*sc;
+    const ph=(t+w.t0)*(w.jog?11:7)*(w.bike?.7:1),sw=w.scoot?0:Math.sin(ph)*(w.jog?.7:w.stroller?.32:.42),sc=w.scale;
+    const lift0=w.bike?.45:w.scoot?.12:0,bob=(w.bike||w.scoot)?0:Math.abs(Math.cos(ph))*.035*sc;
     pos.y+=bob+lift0*sc;
     const lean=w.jog?.12:w.bike?.35:.02,lg=w.bike?.9:1;
     setInst(wTorso,i,pos,yaw,sc,mA.makeTranslation(0,.88,0).multiply(mB.makeRotationX(lean)).multiply(mC.makeTranslation(0,-.88,0)));
     setInst(wHead,i,pos,yaw,sc,mA.makeTranslation(0,.88,0).multiply(mB.makeRotationX(lean)).multiply(mC.makeTranslation(0,-.88,0)));
     setInst(wHair,i,pos,yaw,sc,mA.makeTranslation(0,.88,0).multiply(mB.makeRotationX(lean)).multiply(mC.makeTranslation(0,-.88,0)));
-    const legA=w.bike?-1.1+sw*.5:sw,armA=w.bike?-.9:-sw*(w.jog?.9:.8),armB=w.jog?-.9:0;
+    const hold=w.bike||w.scoot||w.stroller,legA=w.bike?-1.1+sw*.5:w.scoot?.12:sw,armA=w.bike?-.9:w.scoot?-.75:w.stroller?-1.05:-sw*(w.jog?.9:.75),armB=w.jog?-.9:0;
     setInst(wLegL,i,pos,yaw,sc,mA.makeTranslation(-HIP[0],HIP[1],0).multiply(mB.makeRotationX(legA*lg)));
-    setInst(wLegR,i,pos,yaw,sc,mA.makeTranslation(HIP[0],HIP[1],0).multiply(mB.makeRotationX((w.bike?-1.1-sw*.5:-sw)*lg)));
+    setInst(wLegR,i,pos,yaw,sc,mA.makeTranslation(HIP[0],HIP[1],0).multiply(mB.makeRotationX((w.bike?-1.1-sw*.5:w.scoot?-.12:-sw)*lg)));
     const sy=SHOULDER[1]-(1-Math.cos(lean))*.5,sz=Math.sin(lean)*.54;
     setInst(wArmL,i,pos,yaw,sc,mA.makeTranslation(-SHOULDER[0],sy,sz).multiply(mB.makeRotationX(armA+armB*.3)).multiply(mC.makeRotationZ(-.06)));
-    setInst(wArmR,i,pos,yaw,sc,mA.makeTranslation(SHOULDER[0],sy,sz).multiply(mB.makeRotationX(w.bike?-.9:-armA+armB*.3)).multiply(mC.makeRotationZ(.06)));
+    setInst(wArmR,i,pos,yaw,sc,mA.makeTranslation(SHOULDER[0],sy,sz).multiply(mB.makeRotationX(hold?armA:-armA+armB*.3)).multiply(mC.makeRotationZ(.06)));
+    if(w.scoot){const bp=pos.clone();bp.y-=lift0*sc;setInst(scooters,w.si,bp,yaw,1)}
+    if(w.stroller){const bp=pos.clone();bp.y-=bob;setInst(strollers,w.ri,bp,yaw,1)}
     if(w.bike){const bp=pos.clone();bp.y-=lift0*sc+bob;setInst(bikes,w.bi,bp,yaw,1)}
     if(w.dog){const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw)),fw=new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw));
       const dp=pos.clone().add(right.multiplyScalar(.9)).add(fw.multiplyScalar(.5+Math.sin(t*1.3+i)*.3));dp.y=G+.15+.42+Math.abs(Math.sin(ph*1.4))*.05;
       setInst(dBody,w.di,dp,yaw,1);setInst(dHead,w.di,dp,yaw,1,mA.makeTranslation(0,.14,.38));setInst(dLegs,w.di,dp,yaw,1,mA.makeRotationX(Math.sin(ph*1.4)*.2))}
   });
-  [wTorso,wHead,wHair,wLegL,wLegR,wArmL,wArmR,dBody,dHead,dLegs,bikes].forEach(m=>m.instanceMatrix.needsUpdate=true);
+  [wTorso,wHead,wHair,wLegL,wLegR,wArmL,wArmR,dBody,dHead,dLegs,bikes,scooters,strollers].forEach(m=>m.instanceMatrix.needsUpdate=true);
   // cats wander inside the garden
   cats.forEach((c,i)=>{c.a+=c.turn*dt;if(rnd()<.004)c.turn=R(-.6,.6);const st=Math.sin(t*.3+i)>.3?0:c.sp;c.x+=Math.cos(c.a)*st*dt;c.y+=Math.sin(c.a)*st*dt;
     if(c.x<-47||c.x>57||c.y<-45||c.y>47)c.a+=Math.PI;if(c.x>BX0-1&&c.x<BX1+1&&c.y>BY0-1&&c.y<BY1+1)c.a+=Math.PI*dt*4;
